@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <title>Katana Type — игра на скорость печати</title>
+  <link rel="icon" href="assets/katana.svg">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="settings.css">
+  <script defer src="vocabulary.js"></script>
+  <script defer src="round.js"></script>
+  <script defer src="effects.js"></script>
+  <script defer src="settings.js"></script>
+  <script defer src="game.js"></script>
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" class="icons" aria-hidden="true">
+    <symbol id="cup" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M3 1h10v2h3v4h-1v1h-1v1h-3v1h-1v1H9v2h3v2H4v-2h3v-2H6v-1H5V9H2V8H1V7H0V3h3zm0 4H1v1h1v1h1zm10 0v2h1V6h1V5zM5 3v4h1v1h1V6H6V3z"/></symbol>
+    <symbol id="sound" viewBox="0 0 16 16"><path d="M0 6h3V5h1V4h1V3h1V2h2v12H6v-1H5v-1H4v-1H3v-1H0zm10-1h1v1h1v4h-1v1h-1zm2-3h1v1h1v1h1v2h1v4h-1v2h-1v1h-1v1h-1v-2h1v-2h1V6h-1V4h-1z"/></symbol>
+    <symbol id="mute" viewBox="0 0 16 16"><path d="M0 6h3V5h1V4h1V3h1V2h2v12H6v-1H5v-1H4v-1H3v-1H0zm10 0h2v1h1V6h2v2h-1v1h1v2h-2v-1h-1v1h-2V9h1V8h-1z"/></symbol>
+    <symbol id="gear" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M6 0h4v2h2V1h2v1h1v2h-1v2h2v4h-2v2h1v2h-1v1h-2v-1h-2v2H6v-2H4v1H2v-1H1v-2h1v-2H0V6h2V4H1V2h1V1h2v1h2zm0 5v1H5v4h1v1h4v-1h1V6h-1V5z"/></symbol>
+    <symbol id="clock" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M5 0h6v2H9v1h2v1h1V3h2v2h-1v1h1v1h1v5h-1v1h-1v1h-1v1h-2v1H6v-1H4v-1H3v-1H2v-1H1V7h1V6h1V5h1V4h1V3h2V2H5zm1 5v1H4v1H3v5h1v1h2v1h4v-1h2v-1h1V7h-1V6h-2V5zm1 1h2v5H7z"/></symbol>
+    <symbol id="globe" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M5 0h6v1h2v1h1v1h1v2h1v6h-1v2h-1v1h-1v1h-2v1H5v-1H3v-1H2v-1H1v-2H0V5h1V3h1V2h1V1h2zm2 2v2H6v3h4V4H9V2zm-2 0H4v1H3v2H2v2h2V4h1zm6 0v2h1v3h2V5h-1V3h-1V2zM7 14h2v-2h1V9H6v3h1zm-2 0v-2H4V9H2v2h1v2h1v1zm6 0h1v-1h1v-2h1V9h-2v3h-1z"/></symbol>
+    <symbol id="bolt" viewBox="0 0 16 16"><path d="M8 0h5v2h-1v2h-1v2h4v1h-1v1h-1v1h-1v1h-1v1h-1v1H9v1H8v1H7v1H6v1H4v-2h1v-2h1V9H2V8h1V6h1V5h1V3h1V2h1V1h1z"/></symbol>
+    <symbol id="target" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M7 0h2v2h2v1h2v2h1v2h2v2h-2v2h-1v2h-2v1H9v2H7v-2H5v-1H3v-2H2V9H0V7h2V5h1V3h2V2h2zM6 4v1H5v1H4v4h1v1h1v1h4v-1h1v-1h1V6h-1V5h-1V4zm1 3h2v2H7z"/></symbol>
+    <symbol id="down" viewBox="0 0 12 8"><path d="M0 0h2v2h2v2h4V2h2V0h2v3h-2v2H8v2H4V5H2V3H0z"/></symbol>
+  </svg>
+
+  <header>
+    <h1><img src="assets/katana.svg" alt="">KATANA<span>TYPE</span></h1>
+    <nav aria-label="Меню">
+      <button id="records" title="Рекорды" aria-label="Рекорды"><svg><use href="#cup"/></svg></button>
+      <button id="audio" aria-label="Звук"><svg><use href="#sound"/></svg></button>
+      <button id="settings" title="Настройки" aria-label="Настройки"><svg><use href="#gear"/></svg></button>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hud" aria-label="Параметры и показатели">
+      <div class="timing">
+        <svg><use href="#clock"/></svg>
+        <div id="durations" role="group" aria-label="Длительность">
+          <button aria-label="15 секунд">15</button>
+          <button aria-label="30 секунд">30</button>
+          <button aria-label="60 секунд">60</button>
+        </div>
+        <output id="remaining" hidden></output>
+      </div>
+      <div class="language">
+        <button id="language" aria-expanded="false" aria-controls="languages">
+          <svg><use href="#globe"/></svg><span>Русский</span><svg class="down"><use href="#down"/></svg>
+        </button>
+        <div id="languages" hidden>
+          <button lang="ru">Русский</button>
+          <button lang="en">English</button>
+        </div>
+      </div>
+      <div class="stats">
+        <div title="Скорость в словах в минуту"><svg><use href="#bolt"/></svg><span id="speed">0</span> WPM</div>
+        <div title="Точность"><svg><use href="#target"/></svg><span id="accuracy">100%</span></div>
+      </div>
+    </section>
+    <div class="katana" aria-hidden="true">
+      <div class="handle"></div><div class="guard"></div>
+      <div class="blade"><div id="progress"></div></div>
+    </div>
+    <section id="arena" aria-label="Текст для печати">
+      <div id="words"></div>
+      <input id="input" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next" aria-label="Начните печатать слова">
+    </section>
+    <section id="results" hidden aria-live="polite">
+      <h2>Раунд завершён</h2>
+      <div id="summary"></div>
+      <button class="primary" id="again">Ещё раз</button>
+    </section>
+    <div id="notice" role="status"></div>
+    <footer>
+      <div id="cutHint"><kbd>Пробел</kbd> удар катаной</div>
+      <button id="restart" title="Начать заново"><kbd>Tab</kbd> заново</button>
+    </footer>
+  </main>
+
+  <dialog id="options" aria-labelledby="optionsTitle">
+    <form method="dialog"><button class="close" aria-label="Закрыть">×</button></form>
+    <h2 id="optionsTitle">Настройки</h2>
+    <div class="tabs" id="tabs">
+      <button data-panel="colors">Цвета</button><button data-panel="textPanel">Текст</button>
+      <button data-panel="sword">Катана</button><button data-panel="play">Игра</button>
+      <button data-panel="profiles">Мои</button>
+    </div>
+    <div id="preview">
+      <div class="katana"><div class="handle"></div><div class="guard"></div><div class="blade"><div class="steel"></div></div></div>
+      <div id="sample"><span class="active word" id="sampleWord"></span><span class="word" id="sampleNext"></span></div>
+    </div>
+    <div id="panels">
+      <section id="colors">
+        <div class="themes" id="themes"></div>
+        <div class="colorGrid" id="palette"></div>
+        <p id="contrast" hidden>Текст сливается с фоном. Выберите более контрастный цвет.</p>
+      </section>
+      <section id="textPanel" hidden>
+        <label>Шрифт<select id="typeface">
+          <option value="Dot">DotGothic16</option><option value="Pixel">Pixelify Sans</option>
+          <option value="Press">Press Start 2P</option><option value="Jet">JetBrains Mono</option>
+          <option value="Plex">IBM Plex Sans</option><option value="Book">PT Serif</option>
+        </select></label>
+        <label>Размер<input type="range" id="size" min="65" max="155" step="5"><output for="size"></output></label>
+        <label>Между буквами<input type="range" id="spacing" min="-3" max="15"><output for="spacing"></output></label>
+        <label>Между словами<input type="range" id="gap" min="35" max="150" step="5"><output for="gap"></output></label>
+        <label>Курсор<select id="cursor"><option value="bar">Черта</option><option value="line">Подчёркивание</option><option value="block">Блок</option><option value="none">Скрыт</option></select></label>
+        <label>Анимация букв<input id="letters" type="checkbox"></label>
+      </section>
+      <section id="sword" hidden>
+        <div id="metal" class="colorGrid"></div>
+        <label>Звук удара<select id="voice">
+          <option value="steel">Сталь</option><option value="air">Ветер</option>
+          <option value="ice">Хрусталь</option><option value="heavy">Тяжёлый клинок</option>
+          <option value="retro">8 бит</option><option value="pulse">Лазер</option>
+        </select></label>
+        <label>Громкость<input type="range" id="volume" min="0" max="100" step="5"><output for="volume"></output></label>
+        <label>Тон<input type="range" id="pitch" min="60" max="160" step="5"><output for="pitch"></output></label>
+        <div class="soundRow"><label>Звуки игры<input id="sounds" type="checkbox"></label><button id="listen">▶ Проверить удар</button></div>
+        <p id="soundNote" hidden>Включите звук и увеличьте громкость.</p>
+        <label>Искры при ударе<input id="particles" type="checkbox"></label>
+      </section>
+      <section id="play" hidden>
+        <label>Длина слов<select id="length"><option value="all">Любая</option><option value="short">До 4 букв</option><option value="medium">5–6 букв</option><option value="long">От 7 букв</option></select></label>
+        <p id="counts"></p>
+        <label>Удар на последней букве<input id="auto" type="checkbox"></label>
+        <label>Подсказки клавиш<input id="hints" type="checkbox"></label>
+        <p>Таймер стартует с первой буквы. Исправляйте ошибки клавишей Backspace. Пробел пропускает неверное слово.</p>
+        <p>Tab или Esc начинает раунд заново. В настройках таймер приостановлен.</p>
+      </section>
+      <section id="profiles" hidden>
+        <p>Сохраните цвета, шрифт, звук и игровые настройки вместе, чтобы переключаться между ними.</p>
+        <form id="newProfile">
+          <input id="profileName" placeholder="Название набора" maxlength="24" aria-label="Название набора" required autocomplete="off">
+          <button>Сохранить</button>
+        </form>
+        <div id="savedProfiles"></div>
+        <p id="profileStatus" role="status"></p>
+      </section>
+    </div>
+    <div class="actions"><button id="restore">Сбросить настройки</button><button class="primary" id="done">Готово</button></div>
+  </dialog>
+  <dialog id="scores">
+    <form method="dialog"><button class="close" aria-label="Закрыть">×</button></form>
+    <h2>Личные рекорды</h2>
+    <table><thead><tr><th>Время</th><th>Русский</th><th>English</th></tr></thead><tbody></tbody></table>
+    <p>Лучшая скорость в WPM на этом устройстве. За одно условное слово принимаются пять символов.</p>
+  </dialog>
+</body>
+</html>

@@ -1,0 +1,206 @@
+"use strict";
+
+const colorNames = {
+  background: "Фон", text: "Слова", active: "Текущее слово", typed: "Верно",
+  mistake: "Ошибка", accent: "Интерфейс", caret: "Курсор", past: "Разрезано",
+  blade: "Лезвие", grip: "Рукоять", cut: "Удар", spark: "Искры"
+};
+// Each theme sets every color. Changing themes leaves the other controls alone.
+const themes = {
+  "Ронин": "000000 aaaab1 f5f4f3 ffd3a2 ff737a ff4856 ff4856 48484d dbdbdf ff4856 ff3449 fff3c9",
+  "Сакура": "1e101e c7a3bd fff0fd ffb4d8 ff7079 ff8ec4 ffc68f 775169 ffd3e9 ff79ad ff79b0 fff6cf",
+  "Лёд": "081728 91b5cc f2fcff 5be9ef ff897d 65caff 99f8ff 395776 cbfaff 5c97ff 55e2ff e5fcff",
+  "Бамбук": "081912 96b8a7 effff5 87efa3 ff897f a4eb76 d1ff86 415e4c cef89e 65c782 a6ee52 fff7b5",
+  "Закат": "241419 d8aba0 fff5dd ffbd5d ff706d ff8c52 ffd880 80514c ffd084 ff7343 ff7e27 ffffca",
+  "Неон": "110c25 a9a1d0 ffffff 53ffdc ff609e bc96ff 62ffe5 574584 7bf9fc f14bc5 e45aff 89ffff",
+  "Бумага": "fff6df 665849 291f1b 006352 b51830 9f2d18 a51f18 b9a687 5b5452 a83a24 c42221 ffa92a",
+  "Снег": "f5f7fc 545e74 111426 1854ad c52146 274589 0051b8 aab5cf 454e70 455fc7 2865ff 1fcdea"
+};
+const decodeTheme = name => Object.fromEntries(themes[name].split(" ").map((hex, i) =>
+  [Object.keys(colorNames)[i], "#" + hex]));
+const defaults = {
+  ...decodeTheme("Ронин"), typeface:"Dot", size:100, spacing:0, gap:68, cursor:"bar",
+  letters:true, voice:"steel", volume:80, pitch:100, particles:true, sounds:true,
+  auto:false, hints:true, length:"all"
+};
+
+function luminance(hex) {
+  const values = hex.slice(1).match(/../g).map(s => parseInt(s,16) / 255)
+    .map(c => c <= .04045 ? c / 12.92 : ((c+.055)/1.055)**2.4);
+  return values[0]*.2126 + values[1]*.7152 + values[2]*.0722;
+}
+
+function applyAppearance() {
+  const root = document.documentElement;
+  const p = preferences;
+  for (const key in colorNames) {
+    if (key !== "cut") root.style.setProperty("--" + key, p[key]);
+  }
+  root.style.setProperty("--face", p.typeface);
+  root.style.setProperty("--size", p.size / 100);
+  root.style.setProperty("--track", p.spacing / 100 + "em");
+  root.style.setProperty("--space", p.gap / 100 + "em");
+  root.style.setProperty("--on-accent", luminance(p.accent) > .18 ? "#000" : "#fff");
+  root.dataset.face = p.typeface;
+  root.dataset.cursor = p.cursor;
+  root.classList.toggle("no-motion", !p.letters);
+  root.classList.toggle("light", luminance(p.background) > .32);
+  document.querySelector("footer").hidden = !p.hints;
+  document.querySelector('meta[name="theme-color"]').content = p.background;
+  const bg = luminance(p.background) + .05;
+  $("contrast").hidden = !["text","active","typed","mistake"].some(key => {
+    const ratio = (luminance(p[key])+.05) / bg;
+    return Math.max(ratio, 1/ratio) < 2;
+  });
+  for (const button of $("themes").children) {
+    const colors = decodeTheme(button.textContent);
+    button.setAttribute("aria-pressed", Object.keys(colors).every(k => colors[k] === p[k]));
+  }
+}
+
+function sampleWords() {
+  const ru = preferences.lang === "ru";
+  $("sample").lang = preferences.lang;
+  const word = $("sampleWord");
+  word.dataset.text = ru ? "катана" : "katana";
+  word.innerHTML = ru ? '<span class="typed">ка</span><span class="caret"></span>тана' :
+    '<span class="typed">ka</span><span class="caret"></span>tana';
+  $("sampleNext").textContent = ru ? "ветер" : "wind";
+  $("counts").textContent = "Русский — " + wordPool("ru", preferences.length).length +
+    "  /  English — " + wordPool("en", preferences.length).length;
+  if (round.start !== null && !finished && preferences.length !== round.length)
+    $("counts").textContent += ". Изменится со следующего раунда.";
+}
+
+function syncSettings() {
+  $("soundNote").hidden = true;
+  for (const id in defaults) {
+    const el = $(id);
+    if (el.type === "checkbox") el.checked = preferences[id];
+    else el.value = preferences[id];
+    if (el.type === "color") $(id + "Hex").value = preferences[id].toUpperCase();
+    if (el.type === "range") el.nextElementSibling.textContent = preferences[id] + "%";
+  }
+  syncControls();
+  applyAppearance();
+  sampleWords();
+}
+
+function setupSettings() {
+  setupProfiles();
+  for (const [key,label] of Object.entries(colorNames)) {
+    const cell = document.createElement("div");
+    cell.innerHTML = '<label for="' + key + '">' + label + '</label><input type="color" id="' + key +
+      '"><input type="text" spellcheck="false" maxlength="7" aria-label="' + label +
+      ' HEX" id="' + key + 'Hex">';
+    $(["blade","grip","cut","spark"].includes(key) ? "metal" : "palette").append(cell);
+    const hex = $(key+"Hex");
+    hex.oninput = () => {
+      if (!/^#?[0-9a-f]{6}$/i.test(hex.value)) return;
+      preferences[key] = "#" + hex.value.slice(-6).toLowerCase();
+      $(key).value = preferences[key];
+      applyAppearance();
+      save();
+    };
+    hex.onblur = () => hex.value = preferences[key].toUpperCase();
+  }
+  for (const name in themes) {
+    const colors = decodeTheme(name);
+    const b = document.createElement("button");
+    b.textContent = name;
+    b.style.background = colors.background;
+    b.style.color = colors.active;
+    b.style.setProperty("--chip",colors.accent);
+    b.onclick = () => {
+      Object.assign(preferences, colors);
+      syncSettings();
+      save();
+    };
+    $("themes").append(b);
+  }
+  for (const id in defaults) {
+    const el = $(id);
+    el.oninput = () => {
+      if (el.type === "checkbox") preferences[id] = el.checked;
+      else if (el.type === "range") preferences[id] = el.valueAsNumber;
+      else preferences[id] = el.value;
+      syncSettings();
+      save();
+    };
+  }
+  for (const tab of $("tabs").children) {
+    tab.onclick = () => {
+      for (const b of $("tabs").children) {
+        b.setAttribute("aria-pressed", b === tab);
+        $(b.dataset.panel).hidden = b !== tab;
+      }
+      $("panels").scrollTop = 0;
+      $("options").querySelectorAll(".strike").forEach(fx => fx.remove());
+    };
+  }
+  $("tabs").firstElementChild.click();
+  $("listen").onclick = () => {
+    strike($("sampleWord"), preferences.particles);
+    play("cut");
+    $("soundNote").hidden = preferences.sounds && preferences.volume > 0;
+  };
+  $("done").onclick = () => $("options").close();
+  $("restore").onclick = () => {
+    Object.assign(preferences, defaults);
+    syncSettings();
+    save();
+  };
+  syncSettings();
+}
+
+function setupProfiles() {
+  const profiles = preferences.profiles ??= [];
+  function render() {
+    $("savedProfiles").replaceChildren();
+    for (const profile of profiles) {
+      const row = document.createElement("div");
+      const load = document.createElement("button");
+      const remove = document.createElement("button");
+      load.textContent = profile.name;
+      load.style.background = profile.values.background;
+      load.style.color = profile.values.active;
+      load.style.borderLeftColor = profile.values.accent;
+      load.onclick = () => {
+        Object.assign(preferences, profile.values);
+        syncSettings();
+        save();
+        $("profileStatus").textContent = "Выбран набор «" + profile.name + "».";
+      };
+      remove.textContent = "Удалить";
+      remove.onblur = () => remove.textContent = "Удалить";
+      remove.onclick = () => {
+        if (remove.textContent === "Удалить") {
+          remove.textContent = "Подтвердить";
+          return;
+        }
+        profiles.splice(profiles.indexOf(profile), 1);
+        save();
+        render();
+        $("profileStatus").textContent = "Набор удалён.";
+      };
+      row.append(load,remove);
+      $("savedProfiles").append(row);
+    }
+  }
+  $("newProfile").onsubmit = event => {
+    event.preventDefault();
+    const name = $("profileName").value.trim();
+    if (!name || profiles.some(p => p.name === name)) {
+      $("profileStatus").textContent = "Введите уникальное название.";
+      return;
+    }
+    const values = Object.fromEntries(Object.keys(defaults).map(key => [key, preferences[key]]));
+    profiles.unshift({name,values});
+    save();
+    $("profileName").value = "";
+    $("profileStatus").textContent = "Набор сохранён.";
+    render();
+  };
+  render();
+}
+
