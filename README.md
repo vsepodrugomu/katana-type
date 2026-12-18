@@ -6,9 +6,9 @@
 
 ## Запуск
 
-В Windows x64 скачайте **KatanaType.exe** из раздела **Releases** и запустите его. Все игровые ресурсы и .NET включены в файл. Для отображения игры нужен Microsoft Edge WebView2 Runtime. При первом запуске .NET распакует компоненты в локальный кэш.
+В Windows x64 скачайте [**KatanaType.exe**](https://github.com/vsepodrugomu/katana-type/releases/latest/download/KatanaType.exe) и запустите его. Все игровые ресурсы и .NET включены в файл. Для отображения игры нужен Microsoft Edge WebView2 Runtime. При первом запуске .NET распакует компоненты в локальный кэш.
 
-В архиве с исходниками есть и браузерная версия. Распакуйте архив целиком и откройте **index.html**. Обе версии работают без интернета.
+Для игры в браузере скачайте [архив с исходниками](https://github.com/vsepodrugomu/katana-type/archive/refs/heads/main.zip), распакуйте его целиком и откройте **index.html**. Обе версии работают без интернета.
 
 ## Как играть
 
