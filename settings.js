@@ -21,7 +21,7 @@ const decodeTheme = name => Object.fromEntries(themes[name].split(" ").map((hex,
 const defaults = {
   ...decodeTheme("Ронин"), typeface:"Dot", size:100, spacing:0, gap:68, cursor:"bar",
   letters:true, voice:"steel", volume:80, pitch:100, particles:true, sounds:true,
-  auto:false, hints:true, length:"all"
+  auto:false, hints:true, length:"all", pack:"full"
 };
 
 function luminance(hex) {
@@ -66,9 +66,9 @@ function sampleWords() {
   word.innerHTML = ru ? '<span class="typed">ка</span><span class="caret"></span>тана' :
     '<span class="typed">ka</span><span class="caret"></span>tana';
   $("sampleNext").textContent = ru ? "ветер" : "wind";
-  $("counts").textContent = "Русский — " + wordPool("ru", preferences.length).length +
-    "  /  English — " + wordPool("en", preferences.length).length;
-  if (round.start !== null && !finished && preferences.length !== round.length)
+  $("counts").textContent = "Русский — " + wordPool("ru", preferences.length,preferences.pack).length.toLocaleString("ru") +
+    "  /  English — " + wordPool("en", preferences.length,preferences.pack).length.toLocaleString("ru");
+  if (round.start !== null && !finished && (preferences.length !== round.length || preferences.pack !== round.pack))
     $("counts").textContent += ". Изменится со следующего раунда.";
 }
 

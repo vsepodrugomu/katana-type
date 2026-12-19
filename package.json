@@ -1,0 +1,44 @@
+{
+  "name": "katana-type",
+  "version": "1.3.0",
+  "private": true,
+  "description": "Katana Type — тренажёр скорости печати",
+  "author": "Katana Type contributors",
+  "license": "MIT",
+  "main": "desktop/main.cjs",
+  "scripts": {
+    "words": "node scripts/words.cjs",
+    "start": "electron .",
+    "test": "node --test round.test.js leaderboard.test.js",
+    "dist": "electron-builder --win portable --x64 --publish never"
+  },
+  "devDependencies": {
+    "dictionary-en": "4.0.0",
+    "dictionary-ru": "3.0.0",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "io.github.vsepodrugomu.katanatype",
+    "productName": "Katana Type",
+    "artifactName": "KatanaType.exe",
+    "electronLanguages": ["ru", "en-US"],
+    "extraResources": [
+      { "from": "assets", "to": "notices", "filter": ["*.txt"] },
+      "LICENSE"
+    ],
+    "files": [
+      "desktop/main.cjs",
+      "index.html",
+      "*.css",
+      "*.js",
+      "!*.test.js",
+      "assets/**/*",
+      "LICENSE"
+    ],
+    "win": {
+      "target": "portable",
+      "icon": "desktop/katana.ico"
+    }
+  }
+}

@@ -1,17 +1,24 @@
 "use strict";
 
-const dictionary = typeof module !== "undefined" ? require("./vocabulary.js") : vocabulary;
+const basic = typeof module !== "undefined" ? require("./vocabulary.js") : vocabulary;
+const extra = typeof module !== "undefined" ? require("./words.js") : extendedVocabulary;
+const dictionary = {ru:basic.ru.concat(extra.ru), en:basic.en.concat(extra.en)};
+const filtered = new Map();
 
-function wordPool(lang, length) {
-  const list = dictionary[lang];
-  if (length === "short") return list.filter(w => w.length <= 4);
-  if (length === "medium") return list.filter(w => w.length >= 5 && w.length <= 6);
-  if (length === "long") return list.filter(w => w.length >= 7);
-  return list;
+function wordPool(lang, length, pack = "full") {
+  const key = [lang,length,pack].join("/");
+  if (!filtered.has(key)) {
+    let list = (pack === "basic" ? basic : dictionary)[lang];
+    if (length === "short") list = list.filter(w => w.length <= 4);
+    if (length === "medium") list = list.filter(w => w.length >= 5 && w.length <= 6);
+    if (length === "long") list = list.filter(w => w.length >= 7);
+    filtered.set(key,list);
+  }
+  return filtered.get(key);
 }
 
-function generateWords(lang, intro = false, length = "all") {
-  const words = wordPool(lang, length).slice();
+function generateWords(lang, intro = false, length = "all", pack = "full") {
+  const words = wordPool(lang, length, pack).slice();
   const fixed = intro && length === "all" ? 4 : 0;
   for (let i = words.length - 1; i > fixed; i--) {
     const j = fixed + Math.floor(Math.random() * (i - fixed + 1));
@@ -21,11 +28,12 @@ function generateWords(lang, intro = false, length = "all") {
 }
 
 class Round {
-  constructor(lang, seconds, intro, length = "all") {
+  constructor(lang, seconds, intro, length = "all", pack = "full") {
     this.lang = lang;
     this.duration = seconds * 1000;
     this.length = length;
-    this.words = generateWords(lang, intro, length);
+    this.pack = pack;
+    this.words = generateWords(lang, intro, length, pack);
     this.start = null;
     this.index = 0;
     this.entry = "";
@@ -71,7 +79,7 @@ class Round {
       this.streak = 0;
     }
     this.index++;
-    if (this.words.length - this.index < 80) this.words.push(...generateWords(this.lang, false, this.length));
+    if (this.words.length - this.index < 80) this.words = this.words.concat(generateWords(this.lang, false, this.length, this.pack));
     this.entry = "";
     return correct ? "cut" : "skip";
   }

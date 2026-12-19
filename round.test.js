@@ -3,11 +3,13 @@ const assert = require("node:assert/strict");
 const { Round, generateWords } = require("./round.js");
 
 for (const lang of ["ru", "en"]) {
-  test(lang + " dictionary has at least 1500 unique playable words and complete length filters", () => {
+  test(lang + " dictionary has at least 50000 unique playable words and complete length filters", () => {
     const all = generateWords(lang);
     const alphabet = lang === "ru" ? /^[а-яё]+$/ : /^[a-z]+$/;
     assert.ok(all.every(w => alphabet.test(w)));
-    assert.ok(all.length >= 1500);
+    assert.ok(all.length >= 50000);
+    assert.ok(all.every(w => w.length <= 12));
+    assert.equal(generateWords(lang,false,"all","basic").length,lang === "ru" ? 1500 : 1533);
     assert.equal(new Set(all).size, all.length);
     const short = generateWords(lang, false, "short");
     const medium = generateWords(lang, false, "medium");

@@ -1,4 +1,9 @@
 /Katana-Type.zip
+/Katana-Server.zip
 /desktop/bin/
 /desktop/obj/
 /KatanaType.exe
+/node_modules/
+/dist/
+/build-cache/
+*.sqlite*

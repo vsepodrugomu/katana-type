@@ -4,7 +4,7 @@ const $ = id => document.getElementById(id);
 const input = $("input");
 const words = $("words");
 const preferences = {
-  ...defaults, seconds: 30, lang: "ru", records: {}
+  ...defaults, seconds: 30, lang: "ru", records: {}, player:"Игрок", boards:{}
 };
 try {
   Object.assign(preferences, JSON.parse(localStorage.getItem("katana-type-v1")));
@@ -36,7 +36,8 @@ function syncControls() {
 function reset(intro = false) {
   cancelAnimationFrame(timer);
   document.querySelectorAll(".strike").forEach(fx => fx.remove());
-  round = new Round(preferences.lang, preferences.seconds, intro, preferences.length);
+  round = new Round(preferences.lang, preferences.seconds, intro, preferences.length, preferences.pack);
+  round.player = preferences.player;
   finished = false;
   pausedAt = null;
   input.value = "";
@@ -172,12 +173,7 @@ function finish(wpm, accuracy) {
   $("durations").hidden = false;
   $("language").disabled = false;
   $("cutHint").hidden = true;
-  const key = preferences.lang + preferences.seconds;
-  const record = wpm > (preferences.records[key] || 0);
-  if (record) {
-    preferences.records[key] = wpm;
-    save();
-  }
+  const record = saveResult(wpm,accuracy);
   $("results").querySelector("h2").textContent = record ? "Новый рекорд!" : "Раунд завершён";
   $("notice").textContent = "";
   $("summary").replaceChildren();
@@ -274,16 +270,6 @@ $("settings").onclick = () => {
   syncSettings();
   showDialog("options");
 };
-$("records").onclick = () => {
-  const table = $("scores").querySelector("tbody");
-  table.replaceChildren();
-  for (const duration of [15,30,60]) {
-    const row = table.insertRow();
-    row.insertCell().textContent = duration + " с";
-    for (const lang of ["ru","en"]) row.insertCell().textContent = preferences.records[lang+duration] || "—";
-  }
-  showDialog("scores");
-};
 for (const dialog of document.querySelectorAll("dialog")) {
   dialog.onclick = e => {
     const rect = dialog.getBoundingClientRect();
@@ -295,7 +281,7 @@ for (const dialog of document.querySelectorAll("dialog")) {
     if (round.start !== null) round.start += performance.now() - pausedAt;
     pausedAt = null;
     if (dialog.id === "options") {
-      if (round.start === null && round.length !== preferences.length) reset();
+      if (round.start === null && (round.length !== preferences.length || round.pack !== preferences.pack)) reset();
       alignRows();
       document.fonts.ready.then(alignRows);
     }

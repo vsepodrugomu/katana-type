@@ -1,0 +1,50 @@
+#records { width:auto; gap:12px; min-width:40px }
+#player { max-width:16vw; font-size:18px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+#roundRank { display:block; margin:0 auto 24px; color:var(--muted); font-size:18px }
+#roundRank:hover { color:var(--red) }
+#scores {
+  width:min(600px,95vw); max-height:92dvh; padding:24px 28px;
+  background:#101013; border-color:#39393f; font-size:18px; scrollbar-color:#505060 #17171b;
+}
+#scoreTitle { display:flex; gap:12px; align-items:center; font-size:26px; color:#f5f4f3; margin-bottom:18px }
+#scoreTitle svg { color:var(--red); flex:none }
+#playerForm,.boardFilter,#boardTime { display:flex; align-items:center; gap:10px }
+#playerForm,.boardFilter { margin:16px 0 0 }
+#playerForm label { padding:0; color:#c7c7ce }
+#scores :is(select,input),#scores form:not([method]) button {
+  font:inherit; border:1px solid #44444f; background:#202026; color:#fff; padding:7px 10px;
+}
+#scores input { flex:1; min-width:0; font-family:Jet,monospace; font-size:15px; height:40px }
+#scores form:not([method]) button { color:#ff828c }
+#scores form:not([method]) button:hover { color:white }
+#scores select, summary { cursor:pointer }
+#scores p { font-size:16px; color:#ababbb; overflow-wrap:anywhere; margin:9px 0 }
+#scores p:empty { display:none }
+#scores #boardNote { text-align:center; margin:24px 0; color:#e4e4eb }
+#scores #playerNote { color:#ff9ba2 }
+.boardFilter { margin-bottom:18px; flex-wrap:wrap }
+#boardTime { gap:3px }
+#boardTime button { width:42px; padding:6px 0; color:#bdbdc6; clip-path:var(--cut) }
+#boardTime button[aria-pressed=true], #boardTime button:hover { color:#08080b; background:var(--red) }
+#scores table { border-collapse:collapse; font-variant-numeric:tabular-nums }
+#scores th { font-size:16px; padding:6px 4px; background:#212128 }
+#scores td { border-bottom:1px solid #2b2b30; padding:10px 4px }
+#scores .mine { background:#ff485612; color:#ff99a2 }
+#scores #ranking tr:first-child td:first-child { color:#ffd178 }
+#ranking td:nth-child(2) { font:15px Jet,monospace; overflow-wrap:anywhere; max-width:155px }
+#ranking td:nth-child(3) { color:#fff; font-weight:700 }
+#history { border-top:1px solid #35353c; margin-top:16px; padding-top:14px }
+#history summary { color:#ff828c }
+#history table { margin-top:12px }
+@media (max-width:650px) {
+  #player { display:none }
+  #scores { padding:18px 12px; font-size:15px }
+  #scoreTitle { font-size:20px; gap:9px }
+  #scores :is(th,td) { font-size:14px; padding:7px 2px }
+  #scores #ranking td:nth-child(2),#scores th { font-size:13px }
+  #scores p { font-size:14px }
+  #boardTime button { width:34px }
+  #scores :is(select,input),#scores form:not([method]) button { padding:6px }
+  #playerForm,.boardFilter { gap:6px }
+  #scores input { font-size:13px }
+}
