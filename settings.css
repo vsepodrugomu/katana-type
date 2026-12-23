@@ -78,6 +78,16 @@ dialog,#languages {
 #panels input[type=range] { width:40%; margin-left:auto; accent-color:var(--red); cursor:pointer }
 #panels output { min-width:54px; text-align:right; color:#cfcfd8 }
 #panels label:has(input[type=checkbox]) { justify-content:space-between }
+#settings.hasUpdate { position:relative }
+#settings.hasUpdate::after { content:""; position:absolute; right:3px; top:4px; background:var(--red); width:9px; height:9px; box-shadow:0 0 0 2px var(--background) }
+#updater { padding:12px 14px 4px; background:#1b1b20; border-left:3px solid #ff5764 }
+.updateRow { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px }
+#updateButton { background:#ff5764; color:#13080a; padding:6px 12px; font-size:17px; clip-path:var(--cut) }
+#updateButton:hover { background:#ff8690 }
+#updateButton:disabled { opacity:.65; cursor:default }
+#updateProgress { width:100%; height:9px; accent-color:#ff5764 }
+#updateStatus:empty { display:none }
+#updater label { font-size:16px }
 .soundRow,.actions { display:flex; align-items:center; justify-content:space-between; gap:10px }
 #listen { color:#ff828c; font-size:17px }
 #listen:hover { background:#35353d }

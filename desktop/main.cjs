@@ -3,6 +3,7 @@
 const { app, BrowserWindow, session, ipcMain } = require("electron");
 const { installStream } = require("./stream.cjs");
 const { installDisplay } = require("./display.cjs");
+const { installUpdates } = require("./updates.cjs");
 const { recognize } = require("./transcribe.cjs");
 const path = require("node:path");
 const fs = require("node:fs");
@@ -32,6 +33,7 @@ async function start() {
     path.join(__dirname,"..","build-cache","runtime");
   installStream(window);
   installDisplay(window);
+  installUpdates(window,check);
   let task;
   const cancel = () => { task?.cancel(); task = null; };
   page.on("destroyed",cancel);

@@ -1,6 +1,11 @@
 "use strict";
 const {contextBridge, ipcRenderer} = require("electron");
 
+contextBridge.exposeInMainWorld("gameUpdates",{
+  action:name=>ipcRenderer.invoke("update:action",name),
+  listen:callback=>{ ipcRenderer.on("update:state",(_,state)=>callback(state)); }
+});
+
 contextBridge.exposeInMainWorld("gameDisplay",{
   fullScreen: full=>ipcRenderer.send("display:full",full),
   listen: callback=>{

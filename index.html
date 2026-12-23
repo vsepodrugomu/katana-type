@@ -24,6 +24,7 @@
   <script defer src="visuals.js"></script>
   <script defer src="settings.js"></script>
   <script defer src="game.js"></script>
+  <script defer src="updates.js"></script>
   <script defer src="scores.js"></script>
   <script defer src="music.js"></script>
   <link rel="stylesheet" href="scores.css">
@@ -247,6 +248,15 @@
         <label>Искры при ударе<input id="particles" type="checkbox"></label>
       </section>
       <section id="play" hidden>
+        <section id="updater" hidden aria-label="Обновление игры">
+          <div class="updateRow">
+            <strong id="gameVersion"></strong>
+            <button type="button" id="updateButton">Проверить обновления</button>
+          </div>
+          <p role="status" id="updateStatus"></p>
+          <progress id="updateProgress" max="100" aria-label="Загрузка обновления" hidden></progress>
+          <label>Проверять GitHub при запуске<input type="checkbox" id="checkOnStart"></label>
+        </section>
         <label id="screenOption" hidden>На весь экран · F11<input type="checkbox" id="fullScreen"></label>
         <p id="resolution" hidden></p>
         <label>Словарь<select id="pack"><option value="full">Расширенный</option><option value="basic">Базовый</option></select></label>
