@@ -1,14 +1,47 @@
 #music { width:auto; gap:9px; margin-right:12px }
-#sources,#openTrack,#linkActions { display:flex; align-items:center; gap:8px; margin-bottom:10px }
+#lyricCue { display:flex; align-items:center; gap:12px; color:var(--muted); height:42px; margin:0 0 14px; font-size:18px }
+#lyricCue svg,#cueWord,#followSong { color:var(--red) }
+#lyricCue svg,#followSong { flex:none }
+#cueLine { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:pre; font:18px/1.5 Jet,monospace }
+#cueWord { font-weight:700 }
+#followSong kbd { font-size:14px }
+.inSong main > .katana { margin-bottom:10px }
+@media (max-width:760px) {
+  #cueLabel { display:none }
+  #lyricCue,#cueLine { font-size:15px; gap:6px }
+}
+#sources,#openTrack { display:flex; align-items:center; gap:8px; margin-bottom:10px }
 #sources button { flex:1; padding:6px; background:#222227; clip-path:var(--cut); font-size:17px }
 #sources button[aria-pressed=true] { background:var(--red); color:#13080a }
 #linkPanel { background:#151518; padding:12px }
 #linkPanel button { color:#ff828c; font-size:17px }
-#linkPanel #linkActions { margin:10px 0 0; flex-wrap:wrap }
-#linkPanel #linkDuration { max-width:110px; margin-left:auto; padding:5px 8px }
+#streamBox { margin-top:10px }
+#streamBox iframe,#streamBox audio { width:100%; display:block; border:0 }
+#streamBox iframe { height:128px }
+#playerDock:empty { display:none }
+#playerDock { margin:20px auto 0; width:min(580px,100%) }
+#playerDock iframe { border:0; width:100%; display:block; height:108px }
+@media (max-height:700px) {
+  body:has(#playerDock iframe) { padding-block:68px 8px }
+  body:has(#playerDock iframe) #arena { --base:26px }
+  #playerDock { margin-top:10px }
+  body:has(#playerDock iframe) :is(#transport,#lyricCue,#notice) { margin-block:2px }
+}
+#streamBox.native { height:240px; background:#080808 }
+#songSetup.linkMode:has(#streamBox:not([hidden])) { padding-block:14px }
+#songSetup.linkMode #songTitle { margin-bottom:10px }
+#songSetup.linkMode .trackFields { margin:8px 0 }
+#songSetup.linkMode .filters { margin:8px 0 }
+#songSetup.linkMode .online { margin-top:7px }
+#songSetup.linkMode .songActions { padding-top:9px }
 #linkPanel #trackURL { width:0 }
 #songSetup #cleanLabel { font-size:17px; margin:4px 0 8px }
 #songSetup #linkHelp { overflow-wrap:anywhere }
+#songSetup.reading > :not(#geniusPanel) { display:none !important }
+#songSetup.reading { width:min(940px,94vw); overflow:hidden }
+#genius,#readerNav button { color:#ff828c; font-size:17px }
+#readerNav { display:flex; align-items:center; justify-content:space-between; gap:10px }
+#readerBox { height:calc(90dvh - 150px); background:#17171b; margin-top:10px }
 #songSetup.linkMode :is(#chooseTrack,#vocalTools,#cleanLabel,#markTools,.songActions label) { display:none }
 #songSetup.linkMode #lyrics { height:clamp(72px,12vh,132px) }
 #songSetup.linkMode .songActions { justify-content:flex-end; gap:20px }

@@ -39,12 +39,16 @@ function preview(message) {
     const data = Lyrics.parse(editor.value, audio.duration * 1000, {
       lower:$("lower").checked, strip:$("strip").checked
     });
+    const aligned=draft.aligned;
+    if (aligned && aligned.text===editor.value && data.words.length===aligned.times.starts.length)
+      Object.assign(data,aligned.times);
     draft.data = data;
     if (!data.words.length) {
       if (editor.value.trim()) setValue("syncType","Нет слов в пределах трека");
       return;
     }
     setValue("syncType", "Слов " + data.words.length + " · " + (data.timed ? "По меткам" : "Примерный ритм"));
+    if (audio.error) return;
     $("startSong").disabled = false;
   } catch {
     setValue("syncType","Сократите текст");
@@ -81,19 +85,20 @@ async function prepareVocal(bytes,version) {
   return VoiceFilter.wav(mono);
 }
 
-async function recognizeVocal() {
+async function recognizeVocal(align=false) {
   cancelSearch();
   const version = revision;
   const language = $("vocalLanguage").value;
   if (!draft?.ready || !draft.file || !window.vocal || language === "off") return;
   const {file} = draft;
+  const original=align ? draft.data : null;
   if (file.size > 128*1024*1024 || draft.audio.duration > 1800)
     return preview("Для распознавания нужен трек до 30 минут и 128 МБ. Можно вставить текст.");
   recognizing = true;
   $("voiceProgress").hidden = false;
   $("voiceProgress").removeAttribute("value");
   setValue("recognize","Отменить");
-  preview("Распознаём вокал на компьютере… Можно сразу вставить свой текст.");
+  preview(align?"Сопоставляем текст с вокалом…":"Распознаём вокал на компьютере… Можно сразу вставить свой текст.");
   try {
     const bytes = new Uint8Array(await file.arrayBuffer());
     if (version !== revision) return;
@@ -104,6 +109,13 @@ async function recognizeVocal() {
     if (version !== revision) return;
     if (value === null) throw new Error("Voice engine");
     if (!value) return preview("Не удалось разобрать вокал. Выберите язык или вставьте текст.");
+    if (original) {
+      const heard=Lyrics.parse(value,draft.audio.duration*1000,{strip:true,lower:true});
+      const times=SongSearch.align(original,heard);
+      if (!times) return preview("Мало совпадений с вокалом. Сохранили исходный текст с примерным временем.");
+      draft.aligned={text:editor.value,times};
+      return preview("Текст синхронизирован с вокалом · Whisper");
+    }
     loadText(value,"Whisper · Проверьте слова и время перед игрой.");
   } catch {
     if (version === revision) preview("Распознавание недоступно. Вставьте текст или откройте LRC / TXT.");
@@ -123,36 +135,25 @@ async function searchLyrics() {
   const artist = $("artist").value.trim();
   const title = $("title").value.trim();
   if (!title || !draft?.ready) return fallback("Укажите название песни или вставьте текст.");
-  const params = new URLSearchParams({track_name:title});
-  if (artist) params.set("artist_name",artist);
   const controller = request = new AbortController();
-  const timeout = setTimeout(()=>controller.abort(), 9000);
-  preview("Ищем в LRCLIB… Можно сразу вставить свой текст.");
+  preview("Ищем метки времени в LRCLIB… Можно сразу вставить свой текст.");
   $("searchLyrics").textContent = "Отменить";
   try {
-    const response = await fetch("https://lrclib.net/api/search?" + params, {
-      signal:controller.signal, credentials:"omit", referrerPolicy:"no-referrer", redirect:"error"
+    const duration=draft.audio.duration;
+    const match=await SongSearch.find(title,artist,duration,controller.signal,message=>{
+      if (request===controller) preview(message);
     });
-    if (!response.ok) throw new Error("LRCLIB");
-    const rows = await response.json();
-    if (request !== controller) return;
-    const key = s => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,"");
-    const difference = item => Math.abs(item.duration - draft.audio.duration);
-    const matches = rows.filter(r => key(r.trackName) === key(title) &&
-      (r.syncedLyrics?.trim() || r.plainLyrics?.trim()) &&
-      difference(r) < (artist ? 10 : 3));
-    matches.sort((a,b) => Number(!!b.syncedLyrics) - Number(!!a.syncedLyrics) || difference(a) - difference(b));
-    const result = matches[0];
-    if (!result) return fallback("Совпадений нет. Уточните название, откройте LRC или вставьте текст.");
-    const value = result.syncedLyrics?.trim() || result.plainLyrics;
-    if (!Lyrics.parse(value,draft.audio.duration*1000,{strip:true}).words.length)
-      return fallback("Не удалось прочитать текст. Вставьте свои слова.");
-    loadText(value, "LRCLIB · " + result.artistName + " — " + result.trackName);
+    if (request!==controller) return;
+    if (!match || !Lyrics.parse(match.value,duration*1000,{strip:true}).words.length)
+      return fallback("Текст не найден. Попробуйте поиск на Genius или откройте LRC.");
+    loadText(match.value,match.source+" · "+match.artist+" — "+match.title+
+      (match.timed?" · По меткам":" · Время примерное"));
+    if (!match.timed && draft.file && window.vocal && $("vocalLanguage").value!=="off")
+      recognizeVocal(true);
   } catch {
-    if (request === controller) fallback("Поиск недоступен. Вставьте текст или откройте LRC / TXT.");
+    if (request===controller) fallback("Поиск не дал результата. Попробуйте Genius или вставьте текст.");
   } finally {
-    clearTimeout(timeout);
-    if (request === controller) cancelSearch();
+    if (request===controller) cancelSearch();
   }
 }
 
@@ -206,7 +207,10 @@ async function selectTrack(file) {
     if (meta.artist) $("artist").value = meta.artist.slice(0,160);
     if (meta.lyrics) {
       loadText(meta.lyrics,"Текст из MP3");
-      if (!$("startSong").disabled) return;
+      if (!$("startSong").disabled) {
+        if (!draft.data.timed && window.vocal && $("vocalLanguage").value!=="off" && setup.open) recognizeVocal(true);
+        return;
+      }
       editor.value = "";
     }
     if ($("lookup").checked && setup.open) searchLyrics();
@@ -242,7 +246,7 @@ if (window.vocal) {
     setValue("lyricStatus","Распознаём вокал на компьютере · " + n + "%");
   });
   $("recognize").onclick = () => {
-    if (!recognizing) return recognizeVocal();
+    if (!recognizing) return recognizeVocal(!!draft.data?.words.length && !draft.data.timed);
     cancelSearch();
     preview("Распознавание остановлено.");
   };
@@ -258,7 +262,8 @@ function setSource(useLink) {
   $("fileMode").setAttribute("aria-pressed",!useLink);
   $("urlMode").setAttribute("aria-pressed",useLink);
   $("linkPanel").hidden=!useLink;
-  $("attachPlayer").hidden=!window.mediaBridge;
+  clearTimeout(loadDelay);
+  if (!useLink) sourceDrafts.get(true)?.draft?.audio.pause();
   const saved=sourceDrafts.get(useLink);
   draft=saved?.draft;
   sourceDrafts.delete(useLink);
@@ -266,76 +271,126 @@ function setSource(useLink) {
   $("title").value=saved?.title || "";
   $("artist").value=saved?.artist || "";
   if (!useLink && draft && !draft.ready && !draft.audio.error) return selectTrack(draft.file);
-  preview(useLink ? "Звук остаётся в плеере. Для игры найдите текст или вставьте его." : "Выберите MP3.");
+  if (useLink && draft && !draft.ready) loadLink();
+  else preview(useLink ? "После загрузки трека игра подберёт текст с метками времени." : "Выберите MP3.");
+  draft?.audio.place?.();
   $(useLink?"trackURL":"chooseTrack").focus();
+}
+
+let readerFrame;
+function closeGenius() {
+  if ($("geniusPanel").hidden) return;
+  cancelAnimationFrame(readerFrame);
+  window.streamView.closeGenius();
+  $("geniusPanel").hidden=true;
+  setup.classList.remove("reading");
+  draft?.audio.place?.();
+  editor.focus();
+}
+if (window.streamView?.searchGenius) {
+  $("genius").hidden=false;
+  $("genius").onclick=async()=>{
+    const query=[$("artist").value,$("title").value].join(" ").trim();
+    if (!query) return preview("Укажите исполнителя или название для поиска на Genius.");
+    cancelSearch();
+    monitor.pause();
+    if (draft?.audio.external) draft.audio.pause();
+    setup.classList.add("reading");
+    setup.scrollTop=0;
+    $("geniusPanel").hidden=false;
+    setValue("readerHint","Откройте песню и выделите нужный текст. Сайт может запросить проверку доступа.");
+    let last="";
+    function place() {
+      const {x,y,width,height}=$("readerBox").getBoundingClientRect();
+      const box={x:Math.round(x),y:Math.round(y),width:Math.floor(width),height:Math.floor(height)};
+      const key=JSON.stringify(box);
+      if (key!==last) window.streamView.bounds("genius",box);
+      last=key;
+      readerFrame=requestAnimationFrame(place);
+    }
+    const loaded=window.streamView.searchGenius(query);
+    place();
+    if (!await loaded && !$("geniusPanel").hidden)
+      setValue("readerHint","Genius не ответил. Вернитесь к песне и попробуйте другой источник.");
+  };
+  $("backSong").onclick=closeGenius;
+  $("takeLyrics").onclick=async()=>{
+    const text=(await window.streamView.selection()).trim();
+    if ($("geniusPanel").hidden) return;
+    if (!text) return setValue("readerHint","Сначала выделите слова песни на странице.");
+    closeGenius();
+    loadText(text,"Genius · Выделенный текст");
+    if (draft?.file && draft.ready && !draft.data.timed && $("vocalLanguage").value!=="off")
+      recognizeVocal(true);
+  };
+  setup.addEventListener("cancel",event=>{
+    if ($("geniusPanel").hidden) return;
+    event.preventDefault();
+    closeGenius();
+  });
 }
 
 $("fileMode").onclick = () => setSource(false);
 $("urlMode").onclick = () => setSource(true);
+let loadDelay;
 $("trackURL").oninput = () => {
+  clearTimeout(loadDelay);
   cancelSearch();
   linkVersion++;
+  if (draft) draft.audio.dispose();
+  draft=null;
   openedLink=null;
-  $("linkActions").hidden=true;
-  preview("Откройте ссылку и выберите способ синхронизации.");
-  setValue("linkHelp","Вставьте ссылку на отдельную песню и нажмите «Открыть».");
+  $("streamBox").hidden=true;
+  $("artist").value=$("title").value=editor.value="";
+  preview("");
+  setValue("linkHelp","Вставьте HTTPS-ссылку на трек или прямую ссылку на MP3.");
+  if (trackLink($("trackURL").value)) loadDelay=setTimeout(loadLink,350);
 };
-$("openTrack").onsubmit = async event => {
+$("openTrack").onsubmit = event => {
   event.preventDefault();
+  clearTimeout(loadDelay);
+  loadLink();
+};
+function loadLink() {
+  if (!setup.open || !linkMode) return;
   const link=trackLink($("trackURL").value);
-  if (!link) return setValue("linkHelp","Нужна HTTPS-ссылка на трек из VK, SoundCloud, Яндекс Музыки или Spotify.");
-  const epoch=++linkVersion;
-  if (window.mediaBridge) {
-    const success=await window.mediaBridge.open(link.href);
-    if (!success) return setValue("linkHelp","Не удалось открыть ссылку. Проверьте браузер по умолчанию.");
-  } else window.open(link.href,"_blank","noopener,noreferrer");
-  if (epoch!==linkVersion) return;
-  openedLink=link;
-  $("linkActions").hidden=false;
-  $("linkDuration").value="";
-  setValue("linkHelp",link.service+" · Запустите песню в плеере. "+(window.mediaBridge ?
-    "Подключите активный трек Windows или укажите длительность для ручного старта." :
-    "Укажите длительность и нажмите «Вручную»."));
-};
-
-function useLinkClock(duration,session=null) {
+  if (!link) return setValue("linkHelp","Нужна ссылка на отдельную песню в SoundCloud, VK, Яндекс Музыке или файл MP3.");
+  if (link.service==="Spotify")
+    return setValue("linkHelp","Spotify не разрешает встраивание в игры. Выберите свой MP3 или доступный трек в другом сервисе.");
+  const version=++linkVersion;
   cancelSearch();
-  monitor.pause();
-  if (draft && draft.audio!==round.song?.audio) releaseAudio(draft.audio);
-  const audio=new LinkClock(openedLink.service,duration,session,window.mediaBridge);
-  draft={audio,ready:true,href:openedLink.href};
-  editor.value="";
-  $("artist").value=session?.artist || "";
-  $("title").value=session?.title || "";
-  $("linkDuration").value=clockText(duration);
-  setValue("linkHelp",openedLink.service+" · "+clockText(duration)+" · "+(session ?
-    "Подключён активный трек. Проверьте название. "+(session.seek?"Игра запустит его сначала.":"Перемотайте плеер к началу вручную.") :
-    "Ручной таймер. Запустите песню и игру одновременно. Пауза управляет только игрой."));
-  if (session && $("lookup").checked) searchLyrics();
-  else preview("Введите название для поиска или вставьте текст.");
+  if (draft) draft.audio.dispose();
+  openedLink=link;
+  const placeholder=draft={ready:false,href:link.href};
+  const rev=revision;
+  setValue("linkHelp",link.service+" · Загружаем плеер…");
+  preview("Ждём название и длительность песни.");
+  placeholder.audio=openStream(link,(audio,names)=>{
+    if (version!==linkVersion || draft!==placeholder) return;
+    placeholder.ready=true;
+    setValue("linkHelp",link.service+" · "+clockText(audio.duration)+" · Время слов привязано к плееру.");
+    if (rev!==revision) return preview();
+    $("title").value=names.title.slice(0,160);
+    $("artist").value=names.artist.slice(0,160);
+    if ($("lookup").checked && names.title) searchLyrics();
+    else preview("Вставьте текст или откройте LRC / TXT.");
+  },message=>{
+    if (version!==linkVersion || draft!==placeholder) return;
+    setValue("linkHelp",message);
+    if (placeholder.audio?.error) {
+      placeholder.ready=false;
+      cancelSearch();
+    }
+    if (!placeholder.ready) preview("");
+  });
+  if (["VK Музыка","Яндекс Музыка"].includes(link.service) && window.streamView)
+    setValue("linkHelp",link.service+" · Если нужно, запустите трек в плеере ниже. Игра дождётся данных о времени.");
 }
-$("attachPlayer").onclick = async () => {
-  if (!openedLink || !window.mediaBridge) return;
-  const epoch=++linkVersion;
-  setValue("linkHelp","Подключаем активный плеер Windows…");
-  const session=await window.mediaBridge.attach().catch(()=>null);
-  if (epoch!==linkVersion) {
-    if (session) window.mediaBridge.disconnect(session.id);
-    return;
-  }
-  if (!session || !(session.duration>0 && session.duration<=86400)) {
-    if (session) window.mediaBridge.disconnect(session.id);
-    return setValue("linkHelp","Windows не видит длительность трека. Включите его и повторите или укажите время вручную.");
-  }
-  useLinkClock(session.duration,session);
-};
-$("manualClock").onclick = () => {
-  const m=$("linkDuration").value.trim().match(/^(\d{1,3}):([0-5]\d)$/);
-  if (!m || !(Number(m[1])+Number(m[2]))) return setValue("linkHelp","Введите длительность, например 3:45.");
-  if (openedLink) useLinkClock(Number(m[1])*60+Number(m[2]));
-};
 $("music").onclick = () => {
   showDialog("songSetup");
+  draft?.audio.dock?.(false);
+  draft?.audio.place?.();
+  if (linkMode && draft && !draft.ready) loadLink();
   $(linkMode?"trackURL":"chooseTrack").focus();
 };
 $("chooseTrack").onclick = () => $("mp3").click();
@@ -379,7 +434,8 @@ editor.oninput = event => {
   cancelSearch();
   if (event.inputType === "insertFromPaste" && editor.selectionStart === editor.value.length)
     editor.setSelectionRange(0,0);
-  preview("Выберите строку и нажмите «Метка строки», когда она зазвучит.");
+  preview(linkMode ? "Для точного времени используйте метки LRC. Без меток ритм примерный." :
+    "Выберите строку и нажмите «Метка строки», когда она зазвучит.");
 };
 monitor.ontimeupdate = () => {
   $("seekTrack").value = monitor.currentTime;
@@ -432,12 +488,24 @@ $("startSong").onclick = () => {
   setup.close();
 };
 function closeSetup() {
+  closeGenius();
+  clearTimeout(loadDelay);
+  if (linkMode) {
+    draft?.audio.pause();
+    draft?.audio.place?.();
+  }
   linkVersion++;
   monitor.pause();
   if (request || recognizing) {
     cancelSearch();
     preview("Поиск отменён.");
   }
+  if (!nextSong && round.song?.audio.disposed) {
+    resumeTrack=false;
+    reset();
+    return true;
+  }
+  if (!nextSong && !finished) round.song?.audio.dock?.(true);
   if (!nextSong) return false;
   const song = nextSong;
   nextSong = null;
@@ -454,7 +522,9 @@ function playTrack(audio) {
   });
 }
 function startTrack(song) {
+  $("lyricCue").hidden=false;
   const {audio,title,rate} = song;
+  audio.dock?.(true);
   $("lag").hidden=$("lead").hidden=!audio.external;
   if (audio.external) audio.offset=0;
   audio.currentTime = 0;
@@ -466,6 +536,8 @@ function startTrack(song) {
   timer = requestAnimationFrame(tick);
 }
 function stopTrack(audio, next) {
+  $("lyricCue").hidden=true;
+  audio.dock?.(false);
   audio.pause();
   Visuals.stop();
   if (next !== undefined && audio !== next?.audio && audio !== draft?.audio &&
@@ -489,13 +561,30 @@ function resumeAfterDialog() {
   resumeTrack = false;
 }
 
+function followSong() {
+  if (!round.song || finished || !round.catchUp()) return;
+  words.replaceChildren();
+  addWords(round.index);
+  current=words.firstElementChild;
+  paintEntry();
+  focusTyping();
+}
+$("followSong").onclick=followSong;
+
 function updateTrack() {
   const {audio,starts,ends} = round.song;
   const now = round.elapsed();
-  while (round.target && now >= round.deadline) {
-    const result = round.commit(false);
-    advanceWord(result, result === "skip");
+  const cue=round.cue(now);
+  const upcoming=now<starts[cue];
+  if (round.lastCue!==cue || round.upcoming!==upcoming) {
+    round.lastCue=cue;
+    round.upcoming=upcoming;
+    setValue("cueLabel",upcoming ? "Дальше" : cue<round.words.length ? "Сейчас" : "Финал");
+    setValue("cueWord",round.words[cue] || "");
+    setValue("cueNext",round.words.slice(cue+1,cue+6).join("  "));
   }
+  const behind=cue>round.index && cue<round.words.length;
+  if ($("followSong").hidden===behind) $("followSong").hidden=!behind;
   const paused = audio.paused;
   const wait = starts[round.index] - now;
   const label = paused ? "Продолжить" : "Пауза";
@@ -506,13 +595,14 @@ function updateTrack() {
   }
   setValue("songTime",clockText(now/1000) + " / " + clockText(audio.duration));
   setValue("jump",round.index ? "Пропустить паузу" : "Пропустить вступление");
-  const canJump=wait>3500 && (!audio.external || audio.session?.seek);
+  const canJump=wait>3500;
   if ($("jump").hidden === !!canJump) $("jump").hidden=!canJump;
   const toggleLabel = $("togglePause").querySelector("span");
   if (toggleLabel.textContent !== label) toggleLabel.textContent = label;
   let message = "";
-  if (audio.error) message = audio.external ? "Плеер отключён или сменил трек. Откройте «Музыка»." : "Ошибка воспроизведения. Выберите другой MP3.";
-  else if (audio.unsupported) message = "Плеер не принял команду. Подстройте время стрелками.";
+  if (audio.error) message = audio.external ? "Плеер недоступен. Откройте «Музыка» и проверьте ссылку." : "Ошибка воспроизведения. Выберите другой MP3.";
+  else if (audio.blocked) message = "Не удалось запустить трек. Проверьте плеер в меню «Музыка».";
+  else if (audio.waiting) message = "Загружаем звук…";
   else if (paused) message = "Пауза · Enter для продолжения";
   else if (!round.target) message = "Все слова пройдены";
   else if (wait > 650) message = "До слова " + Math.ceil(wait / 1000) + " с";

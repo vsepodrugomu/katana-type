@@ -4,17 +4,19 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; media-src blob:; connect-src https://lrclib.net; object-src 'none'; base-uri 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; media-src blob: https:; frame-src https://w.soundcloud.com; connect-src https://lrclib.net https://api.lyrics.ovh; object-src 'none'; base-uri 'none'">
   <title>Katana Type — игра на скорость печати</title>
-  <link rel="icon" href="assets/katana.svg">
+  <link rel="icon" href="assets/keyboard.svg">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="settings.css">
   <script defer src="vocabulary.js"></script>
   <script defer src="words.js"></script>
   <script defer src="round.js"></script>
   <script defer src="lyrics.js"></script>
+  <script defer src="song-search.js"></script>
   <script defer src="mp3.js"></script>
   <script defer src="links.js"></script>
+  <script defer src="streams.js"></script>
   <script defer src="vocal-filter.js"></script>
   <script defer src="leaderboard.js"></script>
   <script defer src="effects.js"></script>
@@ -42,7 +44,7 @@
   </svg>
 
   <header>
-    <h1><img src="assets/katana.svg" alt="">KATANA<span>TYPE</span></h1>
+    <h1><img src="assets/keyboard.svg" alt="">KATANA<span>TYPE</span></h1>
     <nav aria-label="Меню">
       <button id="music" title="Печатать под песню" aria-label="Музыка"><svg><use href="#note"/></svg><span>Музыка</span></button>
       <button id="records" title="Таблица лидеров и смена ника" aria-label="Таблица лидеров"><span id="player"></span><svg><use href="#cup"/></svg></button>
@@ -84,6 +86,12 @@
       <div class="handle"></div><div class="guard"></div>
       <div class="blade"><div id="progress"></div></div>
     </div>
+    <div id="lyricCue" hidden>
+      <svg><use href="#note"/></svg>
+      <span id="cueLabel"></span>
+      <div id="cueLine"><strong id="cueWord"></strong> <span id="cueNext"></span></div>
+      <button id="followSong" hidden><kbd>F2</kbd> Догнать</button>
+    </div>
     <section id="arena" aria-label="Текст для печати">
       <div id="words"></div>
       <input id="input" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next" aria-label="Начните печатать слова">
@@ -103,6 +111,7 @@
       <button id="jump" hidden>Пропустить вступление</button>
       <button id="replay"><kbd>Tab</kbd> Заново</button>
     </div>
+    <div id="playerDock"></div>
     <footer>
       <div id="cutHint"><kbd>Пробел</kbd> удар катаной</div>
       <button id="restart" title="Начать заново"><kbd>Tab</kbd> заново</button>
@@ -112,6 +121,13 @@
   <dialog id="songSetup" aria-labelledby="songTitle">
     <form method="dialog"><button class="close" aria-label="Закрыть">×</button></form>
     <h2 id="songTitle"><svg><use href="#note"/></svg> Печатать под музыку</h2>
+    <section id="geniusPanel" hidden>
+      <div id="readerNav"><button id="backSong">← К песне</button><strong>Genius</strong>
+        <button id="takeLyrics">Вставить выделенное</button>
+      </div>
+      <p id="readerHint"></p>
+      <div id="readerBox"></div>
+    </section>
     <div id="sources">
       <button id="fileMode" aria-pressed="true">Файл MP3</button>
       <button id="urlMode" aria-pressed="false">Ссылка на песню</button>
@@ -119,20 +135,17 @@
     <input id="mp3" type="file" accept=".mp3,audio/mpeg" hidden>
     <button id="chooseTrack"><svg><use href="#note"/></svg><span>Выбрать MP3</span><output id="trackLength"></output></button>
     <section id="linkPanel" hidden>
-      <form id="openTrack"><input type="url" required id="trackURL" placeholder="VK, SoundCloud, Яндекс Музыка или Spotify" aria-label="Ссылка на трек" maxlength="2048"><button>Открыть</button></form>
-      <p id="linkHelp" role="status">Откройте ссылку и запустите трек в своём плеере. Вернитесь сюда и подключите его через Windows.</p>
-      <div id="linkActions" hidden>
-        <button id="attachPlayer">Подключить плеер Windows</button>
-        <input id="linkDuration" aria-label="Длительность в минутах и секундах" placeholder="мин:сек" maxlength="6">
-        <button id="manualClock">Вручную</button>
-      </div>
+      <form id="openTrack"><input type="url" required id="trackURL" placeholder="SoundCloud, Яндекс Музыка, VK или MP3" aria-label="Ссылка на трек" maxlength="2048" autocomplete="off"><button>Загрузить</button></form>
+      <p id="linkHelp" role="status">Вставьте ссылку на песню. Плеер откроется здесь.</p>
+      <div id="streamBox" hidden></div>
     </section>
-    <label class="online"><input type="checkbox" id="lookup">Если текста нет, искать его в LRCLIB</label>
-    <p class="privacy">В сеть уходят только название и исполнитель. MP3 остаётся у вас.</p>
+    <label class="online"><input type="checkbox" id="lookup">Искать текст и метки автоматически</label>
+    <p class="privacy">LRCLIB и Lyrics.ovh получают только название и исполнителя.</p>
     <div class="trackFields">
       <input id="artist" maxlength="160" placeholder="Исполнитель" aria-label="Исполнитель">
       <input id="title" maxlength="160" placeholder="Название песни" aria-label="Название песни">
       <button id="searchLyrics">Найти текст</button>
+      <button id="genius" hidden>Genius ↗</button>
     </div>
     <div id="vocalTools" hidden>
       <label>Если текста нет<select id="vocalLanguage" aria-label="Распознавание вокала">

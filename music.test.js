@@ -65,7 +65,7 @@ test("enhanced LRC preserves word boundaries and joins syllables", () => {
   assert.deepEqual(data.ends,[2500,4000]);
 });
 
-test("the audio clock controls early input, late skips and exact scoring", () => {
+test("the audio clock controls early input, the end of the song and exact scoring", () => {
   const audio = {duration:10,currentTime:0,playbackRate:1};
   const round = new SongRound({audio,...parse("[00:02]Cat!\n[00:05]Dog",10000,{})});
   round.type("C");
@@ -83,6 +83,58 @@ test("the audio clock controls early input, late skips and exact scoring", () =>
   const late = new SongRound({audio,...parse("miss",10000,{})});
   late.type("m");
   assert.equal(late.entry,"");
+});
+
+test("singing advances independently until the player explicitly catches up",()=>{
+  const audio={duration:15,currentTime:0,playbackRate:1};
+  const round=new SongRound({audio,...parse("[00:00]Ветер\n[00:02]несёт\n[00:04]облака\n[00:08]вдаль",15000,{})});
+  round.type("В");
+  audio.currentTime=5;
+  assert.equal(round.cue(),2);
+  assert.equal(round.entry,"В");
+  assert.equal(round.target,"Ветер");
+  for (const c of "етер ") round.type(c);
+  assert.equal(round.cuts,1);
+  assert.ok(round.catchUp());
+  assert.equal(round.target,"облака");
+  assert.equal(round.cuts,1);
+  assert.equal(round.streak,0);
+  assert.equal(round.catchUp(),false);
+});
+
+const SongSearch=require("./song-search.js");
+test("lyrics matching removes upload labels and scores artist and duration",()=>{
+  const rows=["someone","Singer","Singer"].map((artistName,i)=>({
+    artistName,trackName:"Title",duration:i===2?95:89,syncedLyrics:"[00:00]Text"
+  }));
+  const results=SongSearch.ranked(rows,"Title (Official Video)","Singer",89);
+  assert.equal(results[0].artist,"Singer");
+  assert.equal(results[0].score,25);
+  assert.equal(SongSearch.ranked(rows,"Title","Singer",220).length,0);
+});
+test("an alignment keeps original spelling and rejects unrelated audio",()=>{
+  const data=parse("Я вижу тёплый белый свет",13000,{});
+  const heard=parse("[00:02]я\n[00:03]вижу\n[00:04]теплый\n[00:06]свет",13000,{});
+  const times=SongSearch.align(data,heard);
+  assert.deepEqual(times.starts,[2000,3000,4000,5000,6000]);
+  assert.equal(data.words[2],"тёплый");
+  assert.equal(SongSearch.align(data,parse("Иная песня без похожих слов",13000,{})),null);
+});
+
+test("lyrics lookup retries by title, then uses Lyrics.ovh if no lyrics matched",async t=>{
+  const calls=[];
+  t.mock.method(globalThis,"fetch",async url=>{
+    const target=new URL(url);
+    calls.push(target);
+    const rows=target.host==="lrclib.net" ? [] : {lyrics:"Words for a test"};
+    return new Response(JSON.stringify(rows));
+  });
+  const result=await SongSearch.find("Night (Official Audio)","Artist",140,new AbortController().signal,()=>{});
+  assert.equal(result.source,"Lyrics.ovh");
+  assert.equal(result.timed,false);
+  assert.equal(calls[0].searchParams.get("track_name"),"Night");
+  assert.equal(calls[1].searchParams.get("q"),"Night");
+  assert.equal(calls[2].href,"https://api.lyrics.ovh/v1/Artist/Night");
 });
 
 function mp3(version, frames) {

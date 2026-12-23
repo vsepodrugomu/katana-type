@@ -325,6 +325,11 @@ document.addEventListener("keydown", e => {
     reset();
     return;
   }
+  if (round.song && !finished && e.key === "F2") {
+    e.preventDefault();
+    followSong();
+    return;
+  }
   if (round.song?.audio.external && !finished && (e.key==="ArrowLeft" || e.key==="ArrowRight")) {
     e.preventDefault();
     round.song.audio.adjust(e.key==="ArrowLeft"?-.5:.5);

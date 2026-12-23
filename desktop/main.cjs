@@ -1,7 +1,7 @@
 "use strict";
 
-const { app, BrowserWindow, session, ipcMain, shell } = require("electron");
-const { installMediaControls } = require("./media.cjs");
+const { app, BrowserWindow, session, ipcMain } = require("electron");
+const { installStream } = require("./stream.cjs");
 const { recognize } = require("./transcribe.cjs");
 const path = require("node:path");
 const fs = require("node:fs");
@@ -16,6 +16,7 @@ async function start() {
   session.defaultSession.setPermissionRequestHandler((_contents, _permission, reply) => reply(false));
   window = new BrowserWindow({
     title: "Katana Type",
+    icon:path.join(__dirname,"..","assets","keyboard.png"),
     width: 1280, height: 800, minWidth: 720, minHeight: 540,
     show: false, backgroundColor: "#000000", autoHideMenuBar: true,
     webPreferences: {
@@ -28,7 +29,7 @@ async function start() {
   const page = window.webContents;
   const voiceDir = app.isPackaged ? path.join(process.resourcesPath,"voice") :
     path.join(__dirname,"..","build-cache","runtime");
-  installMediaControls(page,path.join(voiceDir,"MediaSession.exe"),ipcMain,shell);
+  installStream(window);
   let task;
   const cancel = () => { task?.cancel(); task = null; };
   page.on("destroyed",cancel);
@@ -81,7 +82,7 @@ async function start() {
       $("music").click();
       $("lookup").checked = false;
       $("urlMode").click();
-      if (!window.mediaBridge || $("linkPanel").hidden || await window.mediaBridge.open("file:///invalid")) return false;
+      if (!window.streamView || $("linkPanel").hidden || await window.streamView.load("file:///invalid")) return false;
       $("fileMode").click();
       // MPEG-1 Layer III frames with silent granules, no external audio or network.
       const data = new Uint8Array(417 * 400);

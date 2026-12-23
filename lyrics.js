@@ -100,16 +100,36 @@ const Lyrics = (() => {
     }
 
     get opens() { return this.song.starts[this.index] - 650; }
-    get deadline() { return Math.min(this.duration, this.song.ends[this.index] + 550); }
+    // Audio and typing are separate cursors. A slow typist keeps their entry.
+    cue(now=this.elapsed()) {
+      let first=0, last=this.words.length;
+      while (first<last) {
+        const mid=(first+last)>>>1;
+        if (this.song.ends[mid]<=now) first=mid+1;
+        else last=mid;
+      }
+      return first;
+    }
+
+    catchUp() {
+      const target=this.cue();
+      if (target<=this.index || target>=this.words.length) return false;
+      if (this.exact) this.commit(false);
+      if (this.index<target) this.streak=0;
+      this.index=target;
+      this.entry="";
+      return true;
+    }
 
     type(char, now, auto) {
-      if (!this.target || this.elapsed() < this.opens || this.elapsed() >= this.deadline) return;
+      if (!this.target || this.elapsed() < this.opens) return;
       return super.type(this.song.lower ? char.toLowerCase() : char, now, auto);
     }
 
     stats() {
       const data = super.stats();
-      data.wpm = Math.round(this.credit * 12000 / Math.max(1000, this.elapsed() / this.song.audio.playbackRate));
+      const pending=!data.left && this.exact ? this.entry.length : 0;
+      data.wpm = Math.round((this.credit+pending) * 12000 / Math.max(1000, this.elapsed() / this.song.audio.playbackRate));
       return data;
     }
   }

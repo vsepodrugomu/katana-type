@@ -2,7 +2,7 @@
 
 const test=require("node:test");
 const assert=require("node:assert/strict");
-const {trackLink,LinkClock}=require("./links.js");
+const {trackLink,StreamTrack,trackNames}=require("./links.js");
 const VoiceFilter=require("./vocal-filter.js");
 
 test("public song links accept known paths including mobile shares",()=>{
@@ -28,40 +28,42 @@ test("reject arbitrary hosts, other protocols, credentials, albums and playlists
   ]) assert.equal(trackLink(value),null);
 });
 
-test("external player serializes seek, play, pause, and disconnect",async()=>{
-  const actions=[];
-  const clock=new LinkClock("Test",60,{id:5,seek:true},{
-    async control(id,cmd) { assert.equal(id,5); actions.push(cmd); return {ok:true,playing:true,position:23}; },
-    disconnect(id) { actions.push("close "+id); }
-  });
-  clock.currentTime=12;
-  await clock.play();
-  await clock.command("read");
-  assert.ok(clock.currentTime>=23 && clock.currentTime<24);
-  clock.pause();
-  await clock.pending;
-  assert.ok(clock.paused);
-  clock.dispose();
-  assert.deepEqual(actions,["seek 12000","play","read","pause","close 5"]);
+test("the clock follows playback reports and freezes on pause or buffering",async()=>{
+  const commands=[];
+  const track=new StreamTrack("SoundCloud",(action,time)=>commands.push([action,time]));
+  track.duration=90;
+  track.currentTime=5;
+  await track.play();
+  assert.equal(track.currentTime,5);
+  track.report({paused:false,position:11.5});
+  track.updated-=4000;
+  assert.equal(track.currentTime,11.75);
+  track.pause();
+  track.report({position:11.61});
+  assert.equal(track.currentTime,11.61);
+  assert.equal(track.paused,true);
+  track.adjust(.5);
+  assert.equal(track.currentTime,12.11);
+  track.dispose();
+  assert.deepEqual(commands.map(c=>c[0]),["seek","play","pause","pause","dispose"]);
 });
 
-test("manual timer supports correction and respects track boundaries",async()=>{
-  const clock=new LinkClock("Test",10);
-  clock.adjust(-.5);
-  assert.equal(clock.currentTime,0);
-  clock.adjust(.5);
-  assert.equal(clock.currentTime,.5);
-  await clock.play();
-  clock.pause();
-  clock.adjust(15);
-  assert.ok(clock.ended);
-  assert.equal(clock.currentTime,10);
+test("a stalled or failed stream cannot finish the round by itself",async()=>{
+  const track=new StreamTrack("MP3",()=>{});
+  track.duration=5;
+  await track.play();
+  track.report({position:2,paused:false});
+  track.report({error:true});
+  assert.equal(track.currentTime,2);
+  assert.equal(track.paused,true);
+  assert.equal(track.ended,false);
+  track.dispose();
 });
 
-test("a missing session pauses the song instead of driving a different player",async()=>{
-  const clock=new LinkClock("Test",15,{id:1},{control:async()=>null});
-  await clock.play();
-  assert.ok(clock.error && clock.paused);
+test("direct audio links and artist-title metadata",()=>{
+  assert.equal(trackLink("https://cdn.example.org/path/test.MP3?download=1").service,"MP3");
+  assert.deepEqual(trackNames("Артист — Песня","Uploader"),{artist:"Артист",title:"Песня"});
+  assert.deepEqual(trackNames("Песня","Артист"),{artist:"Артист",title:"Песня"});
 });
 
 test("recognition filter attenuates bass and wide accompaniment without shifting the voice",async()=>{

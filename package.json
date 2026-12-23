@@ -1,6 +1,6 @@
 {
   "name": "katana-type",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "private": true,
   "description": "Katana Type — тренажёр скорости печати",
   "author": "Katana Type contributors",
@@ -10,8 +10,9 @@
     "words": "node scripts/words.cjs",
     "start": "electron .",
     "test": "node --test round.test.js leaderboard.test.js music.test.js links.test.js",
-    "voice": "node scripts/voice.cjs && node scripts/media.cjs",
-    "dist": "npm run voice && electron-builder --win portable --x64 --publish never"
+    "voice": "node scripts/voice.cjs",
+    "icon": "node scripts/icon.cjs",
+    "dist": "npm run icon && npm run voice && electron-builder --win portable --x64 --publish never"
   },
   "devDependencies": {
     "dictionary-en": "4.0.0",
@@ -25,7 +26,7 @@
     "artifactName": "KatanaType.exe",
     "electronLanguages": ["ru", "en-US"],
     "extraResources": [
-      { "from": "build-cache/runtime", "to": "voice", "filter": ["whisper-cli.exe","ggml-small-q5_1.bin","MediaSession.exe"] },
+      { "from": "build-cache/runtime", "to": "voice", "filter": ["whisper-cli.exe","ggml-small-q5_1.bin"] },
       { "from": "assets", "to": "notices", "filter": ["*.txt"] },
       "LICENSE"
     ],
