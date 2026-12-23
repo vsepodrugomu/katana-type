@@ -5,7 +5,7 @@ const editor = $("lyrics");
 const monitor = new Audio();
 monitor.preload = "none";
 let draft, nextSong, request, resumeTrack = false;
-let recognizing = false;
+let recognizing = false,voiceJob;
 let revision = 0;
 let linkMode = false, openedLink, linkVersion = 0;
 const sourceDrafts = new Map();
@@ -14,12 +14,15 @@ const clockText = seconds => Math.floor(seconds/60) + ":" + String(Math.floor(se
 function cancelSearch() {
   if (recognizing) {
     recognizing = false;
+    voiceJob?.abort();
+    voiceJob=null;
     window.vocal.cancel();
     $("voiceProgress").hidden = true;
     setValue("recognize","Распознать вокал");
   }
   request?.abort();
   request = null;
+  closeGenius();
   revision++;
   $("searchLyrics").textContent = "Найти текст";
 }
@@ -28,6 +31,7 @@ function preview(message) {
   if (message !== undefined) setValue("lyricStatus", message);
   $("markTools").hidden = !draft?.ready;
   $("recognize").disabled = !draft?.ready || $("vocalLanguage").value === "off";
+  if (!recognizing) setValue("recognize",editor.value.trim() ? "Сверить с вокалом" : "Распознать вокал");
   const ready = draft?.ready && !!draft.audio.external === linkMode &&
     (!linkMode || draft.href===openedLink?.href);
   $("searchLyrics").disabled = !ready || !$("title").value.trim();
@@ -40,15 +44,20 @@ function preview(message) {
       lower:$("lower").checked, strip:$("strip").checked
     });
     const aligned=draft.aligned;
-    if (aligned && aligned.text===editor.value && data.words.length===aligned.times.starts.length)
-      Object.assign(data,aligned.times);
+    if (aligned && aligned.text===editor.value) {
+      if (data.words.length!==aligned.times.starts.length)
+        aligned.times=SongSearch.align(data,aligned.reference,aligned.threshold) || aligned.times;
+      if (data.words.length===aligned.times.starts.length)
+        Object.assign(data,aligned.times,{syncSource:aligned.source});
+    }
     draft.data = data;
     if (!data.words.length) {
       if (editor.value.trim()) setValue("syncType","Нет слов в пределах трека");
       return;
     }
-    setValue("syncType", "Слов " + data.words.length + " · " + (data.timed ? "По меткам" : "Примерный ритм"));
-    if (audio.error) return;
+    setValue("syncType", "Слов " + data.words.length + " · " +
+      (data.syncSource || (data.timed ? "По меткам" : "Примерный ритм")));
+    if (audio.error || recognizing || request) return;
     $("startSong").disabled = false;
   } catch {
     setValue("syncType","Сократите текст");
@@ -58,15 +67,28 @@ function preview(message) {
 function loadText(value, source) {
   cancelSearch();
   if (value.length > editor.maxLength) return preview("Слишком длинный текст. Вставьте нужный фрагмент.");
+  if (draft) draft.aligned=null;
   editor.value = value;
   editor.setSelectionRange(0,0);
   preview(source);
 }
 
+function applyTiming(reference,source,threshold) {
+  const original=Lyrics.parse(editor.value,draft.audio.duration*1000,{
+    lower:$("lower").checked,strip:$("strip").checked
+  });
+  const times=SongSearch.align(original,reference,threshold);
+  if (!times) return false;
+  draft.aligned={text:editor.value,times,source,threshold,reference};
+  preview((draft.geniusText===editor.value ? "Genius" : "Текст")+" · метки "+source+
+    " · совпало "+Math.round(times.coverage*100)+"% слов");
+  return true;
+}
+
 async function prepareVocal(bytes,version) {
   // Whisper can hallucinate short phrases even on completely silent MP3s.
   const context = new OfflineAudioContext(1,1,16000);
-  const clip = await context.decodeAudioData(bytes.buffer.slice(0));
+  const clip = await context.decodeAudioData(bytes.slice().buffer);
   let audible=false;
   for (let c=0;c<clip.numberOfChannels && !audible;c++) {
     const channel = clip.getChannelData(c);
@@ -85,47 +107,84 @@ async function prepareVocal(bytes,version) {
   return VoiceFilter.wav(mono);
 }
 
+function canAnalyze() {
+  return draft?.ready && window.vocal && $("vocalLanguage").value!=="off" &&
+    (draft.file || (draft.audio.external && window.vocal.playerAudio));
+}
+
+async function prepareLink(item,version,signal) {
+  const audio=item.audio;
+  audio.pause();
+  if (audio.service==="MP3") {
+    setValue("lyricStatus","Читаем MP3 по ссылке…");
+    const bytes=await window.vocal.directMP3(item.href);
+    signal.throwIfAborted();
+    if (bytes?.length) {
+      try { return await prepareVocal(bytes,version); }
+      catch { signal.throwIfAborted(); }
+    }
+  }
+  monitor.pause();
+  setValue("lyricStatus","Подключаем звук встроенного плеера…");
+  const samples=await LinkVoice.listen(audio,signal,position=>{
+    if (signal.aborted) return;
+    $("voiceProgress").value=100*position/audio.duration;
+    setValue("lyricStatus","Слушаем трек · "+clockText(position)+" / "+clockText(audio.duration)+" · не перематывайте");
+  });
+  signal.throwIfAborted();
+  if (!samples.some(v=>Math.abs(v)>.001)) return null;
+  $("voiceProgress").removeAttribute("value");
+  const mono=$("cleanVoice").checked ? await VoiceFilter.isolate(samples,null,n=>{
+    if (signal.aborted) return false;
+    setValue("lyricStatus","Приглушаем аккомпанемент · "+n+"%");
+    return true;
+  }) : samples;
+  signal.throwIfAborted();
+  setValue("lyricStatus","Распознаём вокал на компьютере…");
+  return VoiceFilter.wav(mono);
+}
+
 async function recognizeVocal(align=false) {
   cancelSearch();
   const version = revision;
   const language = $("vocalLanguage").value;
-  if (!draft?.ready || !draft.file || !window.vocal || language === "off") return;
+  if (!canAnalyze()) return;
   const {file} = draft;
-  const original=align ? draft.data : null;
-  if (file.size > 128*1024*1024 || draft.audio.duration > 1800)
+  if (file?.size > 128*1024*1024 || draft.audio.duration > 1800)
     return preview("Для распознавания нужен трек до 30 минут и 128 МБ. Можно вставить текст.");
   recognizing = true;
+  const job=voiceJob=new AbortController();
   $("voiceProgress").hidden = false;
   $("voiceProgress").removeAttribute("value");
   setValue("recognize","Отменить");
   preview(align?"Сопоставляем текст с вокалом…":"Распознаём вокал на компьютере… Можно сразу вставить свой текст.");
   try {
-    const bytes = new Uint8Array(await file.arrayBuffer());
+    const prepared=file ? await prepareVocal(new Uint8Array(await file.arrayBuffer()),version) :
+      await prepareLink(draft,version,job.signal);
     if (version !== revision) return;
-    const prepared = await prepareVocal(bytes,version);
-    if (version !== revision) return;
-    if (!prepared) return preview("В записи тишина. Выберите другой MP3 или вставьте текст.");
+    if (!prepared) return preview(file ? "В записи тишина. Выберите другой MP3 или вставьте текст." :
+      "Плеер не передал слышимый звук. Используйте MP3 или метки LRC.");
     const value = await window.vocal.recognize(prepared,language);
     if (version !== revision) return;
     if (value === null) throw new Error("Voice engine");
     if (!value) return preview("Не удалось разобрать вокал. Выберите язык или вставьте текст.");
-    if (original) {
+    if (align) {
       const heard=Lyrics.parse(value,draft.audio.duration*1000,{strip:true,lower:true});
-      const times=SongSearch.align(original,heard);
-      if (!times) return preview("Мало совпадений с вокалом. Сохранили исходный текст с примерным временем.");
-      draft.aligned={text:editor.value,times};
-      return preview("Текст синхронизирован с вокалом · Whisper");
+      if (!applyTiming(heard,"Whisper",.35))
+        preview("Мало совпадений с вокалом. Оставили прежний текст и время.");
+      return;
     }
     loadText(value,"Whisper · Проверьте слова и время перед игрой.");
-  } catch {
-    if (version === revision) preview("Распознавание недоступно. Вставьте текст или откройте LRC / TXT.");
+  } catch (error) {
+    if (version === revision) preview(file ? "Распознавание недоступно. Вставьте текст или откройте LRC / TXT." :
+      (/^[А-ЯЁ]/.test(error.message) ? error.message : "Нет доступа к звуку плеера. Попробуйте MP3 или метки LRC."));
   } finally {
-    if (version === revision) cancelSearch();
+    if (version === revision) { cancelSearch(); preview(); }
   }
 }
 
 function fallback(message) {
-  if (setup.open && draft?.file && window.vocal && $("vocalLanguage").value !== "off" && !editor.value.trim())
+  if (setup.open && canAnalyze() && !editor.value.trim())
     return recognizeVocal();
   preview(message);
 }
@@ -142,18 +201,27 @@ async function searchLyrics() {
     const duration=draft.audio.duration;
     const match=await SongSearch.find(title,artist,duration,controller.signal,message=>{
       if (request===controller) preview(message);
-    });
+    },window.streamView?.searchGenius && $("preferGenius").checked ? lookupGenius : null);
     if (request!==controller) return;
     if (!match || !Lyrics.parse(match.value,duration*1000,{strip:true}).words.length)
       return fallback("Текст не найден. Попробуйте поиск на Genius или откройте LRC.");
     loadText(match.value,match.source+" · "+match.artist+" — "+match.title+
       (match.timed?" · По меткам":" · Время примерное"));
-    if (!match.timed && draft.file && window.vocal && $("vocalLanguage").value!=="off")
+    draft.geniusText=match.source==="Genius" ? editor.value : null;
+    if (match.reference) {
+      try {
+        const timed=Lyrics.parse(match.reference.value,duration*1000,{strip:true,lower:true});
+        if (applyTiming(timed,"LRCLIB",.65)) return;
+        if (timed.words.length && timed.timed && !canAnalyze())
+          return loadText(match.reference.value,"Версии текста различаются. Используем слова и метки LRCLIB.");
+      } catch { /* Continue with the vocal track if the supplied LRC is malformed. */ }
+    }
+    if (!draft.data.timed && canAnalyze())
       recognizeVocal(true);
   } catch {
     if (request===controller) fallback("Поиск не дал результата. Попробуйте Genius или вставьте текст.");
   } finally {
-    if (request===controller) cancelSearch();
+    if (request===controller) { cancelSearch(); preview(); }
   }
 }
 
@@ -220,6 +288,7 @@ async function selectTrack(file) {
 }
 
 if (window.vocal) {
+  $("scanHint").hidden=false;
   $("vocalTools").hidden = false;
   $("cleanLabel").hidden = false;
   $("cleanVoice").checked = preferences.cleanVoice ?? true;
@@ -246,7 +315,7 @@ if (window.vocal) {
     setValue("lyricStatus","Распознаём вокал на компьютере · " + n + "%");
   });
   $("recognize").onclick = () => {
-    if (!recognizing) return recognizeVocal(!!draft.data?.words.length && !draft.data.timed);
+    if (!recognizing) return recognizeVocal(!!draft.data?.words.length);
     cancelSearch();
     preview("Распознавание остановлено.");
   };
@@ -278,27 +347,65 @@ function setSource(useLink) {
 }
 
 let readerFrame;
+async function lookupGenius(title,artist,signal,interactive=false) {
+  signal.throwIfAborted();
+  const stop=()=>window.streamView.closeGenius();
+  signal.addEventListener("abort",stop,{once:true});
+  try {
+    return await window.streamView.searchGenius({title,artist,interactive});
+  } finally {
+    signal.removeEventListener("abort",stop);
+  }
+}
 function closeGenius() {
   if ($("geniusPanel").hidden) return;
   cancelAnimationFrame(readerFrame);
-  window.streamView.closeGenius();
   $("geniusPanel").hidden=true;
   setup.classList.remove("reading");
   draft?.audio.place?.();
   editor.focus();
 }
+function cancelGenius() {
+  cancelSearch();
+  preview("Поиск на Genius отменён.");
+}
+
+async function syncGenius(title,artist,reference) {
+  if (!draft?.ready || !draft.data?.words.length || draft.data.timed) return;
+  if (reference?.timed && applyTiming(reference,reference.syncSource || "Метки песни",.65)) return;
+  if ($("lookup").checked && title) {
+    const controller=request=new AbortController();
+    $("searchLyrics").textContent="Отменить";
+    preview("Genius · Сопоставляем слова с метками LRCLIB…");
+    try {
+      const match=await SongSearch.library(title,artist,draft.audio.duration,controller.signal);
+      if (request!==controller) return;
+      if (match?.timed) {
+        const timed=Lyrics.parse(match.value,draft.audio.duration*1000,{strip:true,lower:true});
+        if (applyTiming(timed,"LRCLIB",.65)) return;
+      }
+    } catch { if (request!==controller) return; }
+    finally { if (request===controller) { cancelSearch(); preview(); } }
+  }
+  if (canAnalyze()) return recognizeVocal(true);
+  preview("Genius · Подходящих меток нет. Время примерное.");
+}
+
 if (window.streamView?.searchGenius) {
   $("genius").hidden=false;
+  $("geniusOption").hidden=false;
   $("genius").onclick=async()=>{
-    const query=[$("artist").value,$("title").value].join(" ").trim();
-    if (!query) return preview("Укажите исполнителя или название для поиска на Genius.");
+    const title=$("title").value.trim(),artist=$("artist").value.trim();
+    if (!title && !artist) return preview("Укажите исполнителя или название для поиска на Genius.");
     cancelSearch();
+    const controller=request=new AbortController();
+    const reference=draft?.data;
     monitor.pause();
     if (draft?.audio.external) draft.audio.pause();
     setup.classList.add("reading");
     setup.scrollTop=0;
     $("geniusPanel").hidden=false;
-    setValue("readerHint","Откройте песню и выделите нужный текст. Сайт может запросить проверку доступа.");
+    setValue("readerHint","Ищем совпадение. Если версий несколько, откройте нужную. Текст загрузится сам.");
     let last="";
     function place() {
       const {x,y,width,height}=$("readerBox").getBoundingClientRect();
@@ -308,25 +415,24 @@ if (window.streamView?.searchGenius) {
       last=key;
       readerFrame=requestAnimationFrame(place);
     }
-    const loaded=window.streamView.searchGenius(query);
+    const loaded=lookupGenius(title,artist,controller.signal,true);
     place();
-    if (!await loaded && !$("geniusPanel").hidden)
-      setValue("readerHint","Genius не ответил. Вернитесь к песне и попробуйте другой источник.");
-  };
-  $("backSong").onclick=closeGenius;
-  $("takeLyrics").onclick=async()=>{
-    const text=(await window.streamView.selection()).trim();
-    if ($("geniusPanel").hidden) return;
-    if (!text) return setValue("readerHint","Сначала выделите слова песни на странице.");
+    const text=await loaded.catch(()=>"");
+    if (request!==controller) return;
     closeGenius();
-    loadText(text,"Genius · Выделенный текст");
-    if (draft?.file && draft.ready && !draft.data.timed && $("vocalLanguage").value!=="off")
-      recognizeVocal(true);
+    if (!text) {
+      cancelSearch();
+      return preview("Genius недоступен. Попробуйте «Найти текст» или откройте LRC.");
+    }
+    loadText(text,"Genius · Текст загружен");
+    if (draft) draft.geniusText=editor.value;
+    await syncGenius(title,artist,reference);
   };
+  $("backSong").onclick=cancelGenius;
   setup.addEventListener("cancel",event=>{
     if ($("geniusPanel").hidden) return;
     event.preventDefault();
-    closeGenius();
+    cancelGenius();
   });
 }
 
@@ -372,7 +478,7 @@ function loadLink() {
     if (rev!==revision) return preview();
     $("title").value=names.title.slice(0,160);
     $("artist").value=names.artist.slice(0,160);
-    if ($("lookup").checked && names.title) searchLyrics();
+    if ($("lookup").checked) searchLyrics();
     else preview("Вставьте текст или откройте LRC / TXT.");
   },message=>{
     if (version!==linkVersion || draft!==placeholder) return;
@@ -434,7 +540,7 @@ editor.oninput = event => {
   cancelSearch();
   if (event.inputType === "insertFromPaste" && editor.selectionStart === editor.value.length)
     editor.setSelectionRange(0,0);
-  preview(linkMode ? "Для точного времени используйте метки LRC. Без меток ритм примерный." :
+  preview(linkMode ? "Нажмите «Сверить с вокалом» или откройте LRC с готовыми метками." :
     "Выберите строку и нажмите «Метка строки», когда она зазвучит.");
 };
 monitor.ontimeupdate = () => {
@@ -467,15 +573,15 @@ $("artist").oninput = $("title").oninput = () => {
   cancelSearch();
   preview("Для поиска по новым данным нажмите «Найти текст».");
 };
-for (const id of ["lookup","lower","strip"]) {
+for (const id of ["lookup","preferGenius","lower","strip"]) {
   const field = $(id);
   field.checked = preferences[id] ?? true;
   field.onchange = () => {
     preferences[id] = field.checked;
     save();
-    if (id === "lookup" && !field.checked && request) {
+    if ((id === "lookup" || id==="preferGenius") && !field.checked && request) {
       cancelSearch();
-      preview("Автопоиск отключён.");
+      preview("Поиск остановлен.");
     } else preview();
   };
 }

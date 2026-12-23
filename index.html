@@ -17,6 +17,7 @@
   <script defer src="mp3.js"></script>
   <script defer src="links.js"></script>
   <script defer src="streams.js"></script>
+  <script defer src="link-voice.js"></script>
   <script defer src="vocal-filter.js"></script>
   <script defer src="leaderboard.js"></script>
   <script defer src="effects.js"></script>
@@ -123,7 +124,6 @@
     <h2 id="songTitle"><svg><use href="#note"/></svg> Печатать под музыку</h2>
     <section id="geniusPanel" hidden>
       <div id="readerNav"><button id="backSong">← К песне</button><strong>Genius</strong>
-        <button id="takeLyrics">Вставить выделенное</button>
       </div>
       <p id="readerHint"></p>
       <div id="readerBox"></div>
@@ -137,18 +137,20 @@
     <section id="linkPanel" hidden>
       <form id="openTrack"><input type="url" required id="trackURL" placeholder="SoundCloud, Яндекс Музыка, VK или MP3" aria-label="Ссылка на трек" maxlength="2048" autocomplete="off"><button>Загрузить</button></form>
       <p id="linkHelp" role="status">Вставьте ссылку на песню. Плеер откроется здесь.</p>
+      <p id="scanHint" hidden>Без меток игра один раз прослушает трек в фоне. Анализ идёт на компьютере, без микрофона.</p>
       <div id="streamBox" hidden></div>
     </section>
     <label class="online"><input type="checkbox" id="lookup">Искать текст и метки автоматически</label>
-    <p class="privacy">LRCLIB и Lyrics.ovh получают только название и исполнителя.</p>
+    <label id="geniusOption" hidden><input type="checkbox" id="preferGenius">Брать слова с Genius, если доступны</label>
+    <p class="privacy">Для поиска в LRCLIB, Genius и Lyrics.ovh отправляем название и исполнителя.</p>
     <div class="trackFields">
       <input id="artist" maxlength="160" placeholder="Исполнитель" aria-label="Исполнитель">
       <input id="title" maxlength="160" placeholder="Название песни" aria-label="Название песни">
       <button id="searchLyrics">Найти текст</button>
-      <button id="genius" hidden>Genius ↗</button>
+      <button id="genius" title="Загрузить слова с Genius и подобрать метки времени" hidden>Genius</button>
     </div>
     <div id="vocalTools" hidden>
-      <label>Если текста нет<select id="vocalLanguage" aria-label="Распознавание вокала">
+      <label>Вокал и метки<select id="vocalLanguage" aria-label="Распознавание вокала">
         <option value="auto">Определить язык</option>
         <option value="ru">Русский</option>
         <option value="en">English</option>
@@ -224,7 +226,12 @@
         <label>Между буквами<input type="range" id="spacing" min="-3" max="15"><output for="spacing"></output></label>
         <label>Между словами<input type="range" id="gap" min="35" max="150" step="5"><output for="gap"></output></label>
         <label>Курсор<select id="cursor"><option value="bar">Черта</option><option value="line">Подчёркивание</option><option value="block">Блок</option><option value="none">Скрыт</option></select></label>
-        <label>Анимация букв<input id="letters" type="checkbox"></label>
+        <label>Анимация букв<select id="letters">
+          <option value="ink">Отскок</option><option value="blade">Взмах катаны</option>
+          <option value="fall">Падение</option><option value="stamp">Штамп</option>
+          <option value="glitch">Глитч</option><option value="shine">Свечение</option>
+          <option value="none">Без анимации</option>
+        </select></label>
       </section>
       <section id="sword" hidden>
         <div id="metal" class="colorGrid"></div>
@@ -240,6 +247,8 @@
         <label>Искры при ударе<input id="particles" type="checkbox"></label>
       </section>
       <section id="play" hidden>
+        <label id="screenOption" hidden>На весь экран · F11<input type="checkbox" id="fullScreen"></label>
+        <p id="resolution" hidden></p>
         <label>Словарь<select id="pack"><option value="full">Расширенный</option><option value="basic">Базовый</option></select></label>
         <label>Длина слов<select id="length"><option value="all">Любая</option><option value="short">До 4 букв</option><option value="medium">5–6 букв</option><option value="long">От 7 букв</option></select></label>
         <p id="counts"></p>

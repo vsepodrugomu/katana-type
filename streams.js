@@ -4,6 +4,7 @@ function openStream(link,ready,fail) {
   const box=$("streamBox");
   let loaded=false;
   const audio=new StreamTrack(link.service,(action,value)=>send(action,value));
+  audio.captureId="widget";
   let send=()=>{};
   let warning=setTimeout(()=>fail("Плеер ещё не передал данные трека. Проверьте доступ к нему или выберите MP3."),18000);
   const loadedTrack=(duration,title,artist)=>{
@@ -133,7 +134,7 @@ function openStream(link,ready,fail) {
     };
     bridge.load(link.href).then(token=>{
       if (!token) return error("Не удалось открыть ссылку в игре.");
-      id=token;
+      id=audio.captureId=token;
       if (audio.disposed) bridge.command(id,"dispose");
       else place();
     }).catch(()=>error("Не удалось открыть плеер."));

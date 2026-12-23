@@ -1,9 +1,16 @@
 "use strict";
 const {contextBridge, ipcRenderer} = require("electron");
 
+contextBridge.exposeInMainWorld("gameDisplay",{
+  fullScreen: full=>ipcRenderer.send("display:full",full),
+  listen: callback=>{
+    ipcRenderer.on("display:state",(_,state)=>callback(state));
+    ipcRenderer.send("display:refresh");
+  }
+});
+
 contextBridge.exposeInMainWorld("streamView", {
   searchGenius: query => ipcRenderer.invoke("genius:search",query),
-  selection: () => ipcRenderer.invoke("genius:selection"),
   closeGenius: () => ipcRenderer.send("genius:close"),
   load: url => ipcRenderer.invoke("stream:load",url),
   bounds: (id,box) => ipcRenderer.send("stream:bounds",id,box),
@@ -16,6 +23,8 @@ contextBridge.exposeInMainWorld("streamView", {
 });
 
 contextBridge.exposeInMainWorld("vocal", {
+  playerAudio: id => ipcRenderer.invoke("stream:audio",id),
+  directMP3: href => ipcRenderer.invoke("stream:mp3",href),
   recognize: (bytes,language) => ipcRenderer.invoke("vocal:start",bytes,language),
   cancel: () => ipcRenderer.send("vocal:cancel"),
   progress: listener => { ipcRenderer.on("vocal:progress", (_event,n) => listener(n)); }

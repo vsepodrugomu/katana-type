@@ -61,6 +61,7 @@ class StreamTrack {
       this.position=state.position;
       this.updated=performance.now();
       this.waiting=false;
+      this.onPosition?.(state.position);
     }
     if (state.ended) this.ended=true;
     if (!this.paused && !this.waiting) this.blocked=false;

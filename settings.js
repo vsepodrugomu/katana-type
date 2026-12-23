@@ -20,7 +20,7 @@ const decodeTheme = name => Object.fromEntries(themes[name].split(" ").map((hex,
   [Object.keys(colorNames)[i], "#" + hex]));
 const defaults = {
   ...decodeTheme("Ронин"), typeface:"Dot", size:100, spacing:0, gap:68, cursor:"bar",
-  letters:true, voice:"steel", volume:80, pitch:100, particles:true, sounds:true,
+  letters:"ink", voice:"steel", volume:80, pitch:100, particles:true, sounds:true,
   auto:false, hints:true, length:"all", pack:"full",
   rhythm:reducedMotion.matches ? "off" : "sparks", rhythmLevel:65, weather:"off", density:45
 };
@@ -44,7 +44,7 @@ function applyAppearance() {
   root.style.setProperty("--on-accent", luminance(p.accent) > .18 ? "#000" : "#fff");
   root.dataset.face = p.typeface;
   root.dataset.cursor = p.cursor;
-  root.classList.toggle("no-motion", !p.letters);
+  root.dataset.letters=p.letters;
   root.classList.toggle("light", luminance(p.background) > .32);
   document.querySelector("footer").hidden = !p.hints;
   document.querySelector('meta[name="theme-color"]').content = p.background;
@@ -64,8 +64,16 @@ function sampleWords() {
   $("sample").lang = preferences.lang;
   const word = $("sampleWord");
   word.dataset.text = ru ? "катана" : "katana";
-  word.innerHTML = ru ? '<span class="typed">ка</span><span class="caret"></span>тана' :
-    '<span class="typed">ka</span><span class="caret"></span>tana';
+  word.replaceChildren();
+  for (const c of word.dataset.text.slice(0,2)) {
+    const glyph=document.createElement("span");
+    glyph.className="glyph typed";
+    glyph.textContent=c;
+    word.append(glyph);
+  }
+  const caret=document.createElement("span");
+  caret.className="caret";
+  word.append(caret,word.dataset.text.slice(2));
   $("sampleNext").textContent = ru ? "ветер" : "wind";
   $("counts").textContent = "Русский — " + wordPool("ru", preferences.length,preferences.pack).length.toLocaleString("ru") +
     "  /  English — " + wordPool("en", preferences.length,preferences.pack).length.toLocaleString("ru");
@@ -74,6 +82,8 @@ function sampleWords() {
 }
 
 function syncSettings() {
+  // Profiles created before 1.9 stored the animation switch as a boolean.
+  if (typeof preferences.letters==="boolean") preferences.letters=preferences.letters?"ink":"none";
   $("soundNote").hidden = true;
   for (const id in defaults) {
     const el = $(id);
@@ -89,6 +99,14 @@ function syncSettings() {
 }
 
 function setupSettings() {
+  if (window.gameDisplay) {
+    $("screenOption").hidden=$("resolution").hidden=false;
+    $("fullScreen").onchange=()=>window.gameDisplay.fullScreen($("fullScreen").checked);
+    window.gameDisplay.listen(({full,width,height})=>{
+      $("fullScreen").checked=full;
+      $("resolution").textContent="Разрешение игры · "+width+" × "+height+" пикселей";
+    });
+  }
   setupProfiles();
   for (const [key,label] of Object.entries(colorNames)) {
     const cell = document.createElement("div");
@@ -137,6 +155,7 @@ function setupSettings() {
         $(b.dataset.panel).hidden = b !== tab;
       }
       $("panels").scrollTop = 0;
+      if (tab.dataset.panel==="textPanel") sampleWords();
       Visuals.sync();
       $("options").querySelectorAll(".strike").forEach(fx => fx.remove());
     };

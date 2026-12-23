@@ -2,6 +2,7 @@
 
 const { app, BrowserWindow, session, ipcMain } = require("electron");
 const { installStream } = require("./stream.cjs");
+const { installDisplay } = require("./display.cjs");
 const { recognize } = require("./transcribe.cjs");
 const path = require("node:path");
 const fs = require("node:fs");
@@ -30,6 +31,7 @@ async function start() {
   const voiceDir = app.isPackaged ? path.join(process.resourcesPath,"voice") :
     path.join(__dirname,"..","build-cache","runtime");
   installStream(window);
+  installDisplay(window);
   let task;
   const cancel = () => { task?.cancel(); task = null; };
   page.on("destroyed",cancel);
@@ -59,6 +61,21 @@ async function start() {
   }
   const sample = process.env.KATANA_TEST_MP3;
   const fixture = sample ? fs.readFileSync(sample).toString("base64") : "";
+  if (fixture) {
+    session.fromPartition("vk-player").protocol.handle("https",()=>new Response(
+      '<!doctype html><title>Band - Test</title><audio controls src="data:audio/mpeg;base64,'+fixture+'"></audio>',
+      {headers:{"Content-Type":"text/html"}}));
+    session.fromPartition("direct-audio").protocol.handle("https",()=>new Response(
+      Buffer.from(fixture,"base64"),{headers:{"Content-Type":"audio/mpeg"}}));
+  }
+  // Exercise the real sandbox and reader without sending test queries online.
+  session.fromPartition("lyrics-reader").protocol.handle("https",request=>{
+    const search=new URL(request.url).pathname==="/search";
+    const html=search ? '<a href="https://genius.com/Band-test-lyrics">Test<br>Band</a>' :
+      '<div data-lyrics-container="true"><div data-exclude-from-selection="true">Title</div>'+
+      '[Verse]<br>North <a>wind</a><br></div><div data-lyrics-container="true">Bright sun!</div>';
+    return new Response(html,{headers:{"Content-Type":"text/html"}});
+  });
   const passed = await page.executeJavaScript(`
     (async () => {
       await document.fonts.ready;
@@ -96,11 +113,36 @@ async function start() {
       if (!window.vocal || $("vocalTools").hidden) return false;
       await waitFor(()=>!recognizing);
       if (!$("lyricStatus").textContent.includes("тишина")) return false;
+      $("artist").value="Band";
+      $("title").value="Test";
+      loadText("[00:02]north wind\\n[00:04]bright sun\\n[00:06]","");
+      $("genius").click();
+      await waitFor(()=>$("geniusPanel").hidden && !request);
+      if (editor.value!=="North wind\\nBright sun!" || draft.data.starts[0]!==2000 ||
+          draft.data.starts[2]!==4000 || draft.data.ends[3]!==6000 || $("startSong").disabled) return false;
+      $("genius").click();
+      $("backSong").click();
+      if (!$("geniusPanel").hidden || request || !draft.data.timed) return false;
       if (${fixture.length}) {
         const speech = Uint8Array.from(atob("${fixture}"),c=>c.charCodeAt(0));
         await selectTrack(new File([speech],"voice.mp3"));
         await waitFor(()=>draft.ready && !recognizing);
         if (!draft.data.timed || draft.data.words.length < 3) return false;
+        const plain=draft.data.words.join(" ");
+        loadText(plain,"");
+        await recognizeVocal(true);
+        if (draft.data.syncSource!=="Whisper" || editor.value!==plain || $("startSong").disabled) return false;
+        if (!(await window.vocal.directMP3("https://example.org/song.mp3"))?.length ||
+            await window.vocal.directMP3("file:///song.mp3")) throw new Error("Direct MP3");
+        $("urlMode").click();
+        $("trackURL").value="https://vk.com/audio-1_2";
+        loadLink();
+        await waitFor(()=>draft?.ready);
+        loadText(plain,"");
+        await syncGenius("Test","Band",null);
+        if (draft.data.syncSource!=="Whisper" || editor.value!==plain || $("startSong").disabled)
+          throw new Error("Player alignment failed: "+$("lyricStatus").textContent);
+        $("fileMode").click();
       } else {
         if (await window.vocal.recognize(data,"en") === null) return false;
       }

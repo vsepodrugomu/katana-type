@@ -133,15 +133,16 @@ function strike(element, sparks) {
     ], {duration:360, easing:"ease-out", fill:"forwards"});
   }
   const canvas = document.createElement("canvas");
-  const w = canvas.width = Math.round(rect.width * .75);
-  const h = canvas.height = Math.round(rect.height * .8);
+  const w=canvas.width=Math.max(1,Math.round(rect.width*1.5*devicePixelRatio));
+  const h=canvas.height=Math.max(1,Math.round(rect.height*1.6*devicePixelRatio));
+  const unit=Math.max(1,Math.round(devicePixelRatio*1.5));
   const ctx = canvas.getContext("2d");
   fx.append(canvas);
   (element.closest("dialog") || document.body).append(fx);
 
   const particles = Array.from({length: sparks ? 12 : 0}, () => ({
     x: .22 + Math.random() * .56, dx: Math.random() * .4 - .2,
-    dy: Math.random() * .9 - .52, size: Math.random() < .5 ? 2 : 1
+    dy: Math.random() * .9 - .52, size: unit*(Math.random() < .5 ? 2 : 1)
   }));
   const start = performance.now();
   function frame(now) {
@@ -151,12 +152,12 @@ function strike(element, sparks) {
     const cutY = x => Math.round(h * (.5 - .16 * (x - .5)));
     const from = Math.max(0, (t - 70) / 115);
     const to = Math.min(1, (t + 20) / 85);
-    for (let i = Math.floor(from*w); i < to*w; i++) {
+    for (let i = Math.floor(from*w); i < to*w; i+=unit) {
       const y = cutY(i/w);
       ctx.fillStyle = preferences.cut;
-      ctx.fillRect(i,y-1,1,3);
+      ctx.fillRect(i,y-unit,unit,3*unit);
       ctx.fillStyle = preferences.blade;
-      ctx.fillRect(i,y,1,1);
+      ctx.fillRect(i,y,unit,unit);
     }
     for (const p of particles) {
       const age = (t - p.x*70) / 310;

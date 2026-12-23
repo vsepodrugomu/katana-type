@@ -172,13 +172,15 @@ const Visuals = (() => {
       particles=[];
     }
     if (!showWeather && !showBeat) return;
-    const w=canvas.clientWidth, h=canvas.clientHeight;
+    const {width:w,height:h}=canvas.getBoundingClientRect();
     if (!w || !h) return;
-    if (!scene || canvas.width!==w || canvas.height!==h) {
-      canvas.width=w;
-      canvas.height=h;
+    const width=Math.round(w*devicePixelRatio),height=Math.round(h*devicePixelRatio);
+    if (!scene || canvas.width!==width || canvas.height!==height || scene.w!==w || scene.h!==h) {
+      canvas.width=width;
+      canvas.height=height;
       weather=[];
-      scene={canvas,preview,ctx:canvas.getContext("2d")};
+      scene={canvas,preview,w,h,ctx:canvas.getContext("2d")};
+      scene.ctx.setTransform(width/w,0,0,height/h,0,0);
       lastBeat=0;
     }
     const dt=Math.min(.05,(now-last)/1000);

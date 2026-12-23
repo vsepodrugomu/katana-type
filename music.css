@@ -42,7 +42,7 @@
 #genius,#readerNav button { color:#ff828c; font-size:17px }
 #readerNav { display:flex; align-items:center; justify-content:space-between; gap:10px }
 #readerBox { height:calc(90dvh - 150px); background:#17171b; margin-top:10px }
-#songSetup.linkMode :is(#chooseTrack,#vocalTools,#cleanLabel,#markTools,.songActions label) { display:none }
+#songSetup.linkMode :is(#chooseTrack,#markTools,.songActions label) { display:none }
 #songSetup.linkMode #lyrics { height:clamp(72px,12vh,132px) }
 #songSetup.linkMode .songActions { justify-content:flex-end; gap:20px }
 #songSetup #vocalTools { margin-bottom:6px }

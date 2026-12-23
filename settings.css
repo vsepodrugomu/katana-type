@@ -48,7 +48,7 @@ dialog,#languages {
 #preview .blade { height:6px }
 #preview .guard { width:5px }
 #sample { flex-wrap:nowrap; margin-top:5px; font-size:min(calc(29px * var(--size)), 6vw); line-height:1.75 }
-#sampleWord .typed { animation:none }
+#sampleWord .typed:nth-child(2),#sampleWord .typed:nth-child(2)::after { animation-delay:160ms }
 #panels { overflow:auto; min-height:0; height:310px; scrollbar-color:#55555d #202024; padding:2px }
 .themes button {
   position:relative; height:37px; border:2px solid #38383d; font-size:17px;

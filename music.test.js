@@ -103,6 +103,70 @@ test("singing advances independently until the player explicitly catches up",()=
 });
 
 const SongSearch=require("./song-search.js");
+const {chooseSong,songURL}=require("./desktop/genius.cjs");
+test("Genius requires a unique title and artist and ignores off-site cards",()=>{
+  const song="https://genius.com/Band-moon-lyrics";
+  const cards=[
+    ["https://genius.com/Band-moon-live-lyrics","Луна (Live)","Группа"],
+    ["https://genius.com/Other-moon-lyrics","Луна","Другие"],
+    [song,"Луна (Moon)","Группа (Band)"],[song+"?src=search","Луна","Группа"]
+  ];
+  assert.equal(chooseSong(cards,"Луна (Official Video)","Группа"),song);
+  assert.equal(chooseSong(cards,"Луна",""),null);
+  cards.push(["https://genius.com/Band-moon-2-lyrics","Луна","Группа"]);
+  assert.equal(chooseSong(cards,"Луна","Группа"),null);
+  for (const bad of ["http://genius.com/X-lyrics","https://genius.com.example/X-lyrics",
+      "https://genius.com@elsewhere.com/X-lyrics","https://genius.com/artist","file://local/X-lyrics"])
+    assert.equal(songURL(bad),null);
+});
+
+test("Genius spelling gets timestamps from LRCLIB without discarding repeats",async t=>{
+  const text="Луна, идёт!\nЛуна, идёт!";
+  const syncedLyrics="[00:07]луна идет\n[00:09]\n[00:31]луна идет\n[00:33]";
+  t.mock.method(globalThis,"fetch",async()=>Response.json([
+    {trackName:"Луна",artistName:"Группа",duration:60,syncedLyrics}
+  ]));
+  const lookup=genius=>SongSearch.find("Луна","Группа",60,new AbortController().signal,()=>{},genius);
+  const match=await lookup(async()=>text);
+  assert.equal(match.source,"Genius");
+  assert.equal(match.reference.source,"LRCLIB");
+  const original=parse(match.value,60000,{});
+  const times=SongSearch.align(original,parse(match.reference.value,60000,{}),.65);
+  assert.deepEqual(original.words,["Луна,","идёт!","Луна,","идёт!"]);
+  assert.deepEqual(times.starts,[7000,8000,31000,32000]);
+  assert.equal(times.ends.at(-1),33000);
+  assert.equal(times.coverage,1);
+  assert.equal((await lookup(async()=>{throw new Error("offline")})).value,syncedLyrics);
+});
+
+test("aborting Genius cannot replace a newer song",async t=>{
+  const controller=new AbortController();
+  t.mock.method(globalThis,"fetch",async()=>Response.json([]));
+  await assert.rejects(SongSearch.find("Song","Band",60,controller.signal,()=>{},async()=>{
+    controller.abort();
+    return "stale words";
+  }),{name:"AbortError"});
+});
+
+test("alignment preserves intro, instrumental breaks and outro despite missing words",()=>{
+  const original=parse("first step along the road at dawn again",70000,{});
+  const heard=parse("[00:15]step\n[00:15.5]along\n[00:16]\n[00:37]road\n[00:37.5]at\n[00:38]dawn\n[00:38.5]",70000,{});
+  const times=SongSearch.align(original,heard);
+  assert.deepEqual(times.starts,[14500,15000,15500,36500,37000,37500,38000,38500]);
+  assert.equal(times.ends[2],16000);
+  assert.equal(times.ends.at(-1),39000);
+  assert.equal(SongSearch.align(original,heard,.65),null);
+  assert.equal(SongSearch.align(original,original),null);
+});
+
+test("a missing stop cue does not stretch a line over a long instrumental",()=>{
+  const raw="[00:04]one two\n[00:06]one two\n[00:08]one two\n[00:10]one two\n[00:52]one two";
+  const data=parse(raw,90000,{});
+  assert.equal(data.ends[7],12000);
+  assert.equal(data.ends[9],54000);
+  assert.equal(parse(raw+"\n[01:12]",90000,{}).ends.at(-1),72000);
+});
+
 test("lyrics matching removes upload labels and scores artist and duration",()=>{
   const rows=["someone","Singer","Singer"].map((artistName,i)=>({
     artistName,trackName:"Title",duration:i===2?95:89,syncedLyrics:"[00:00]Text"

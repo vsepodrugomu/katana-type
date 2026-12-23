@@ -68,12 +68,26 @@ const Lyrics = (() => {
       else blocks.push({at:group.at === null ? 0 : group.at - offset, words:group.words.slice()});
     }
     blocks.sort((a,b) => a.at - b.at);
+    // A standard LRC often omits the cue for an instrumental passage.
+    // Estimate a normal line length from the other lines in this recording.
+    const weights=blocks.map(block=>block.words.reduce((n,w)=>n+w.length+2,0));
+    const rates=[];
+    for (let i=0;i<blocks.length-1;i++) {
+      if (!weights[i]) continue;
+      const rate=(blocks[i+1].at-blocks[i].at)/weights[i];
+      if (rate>=15 && rate<=300) rates.push(rate);
+    }
+    rates.sort((a,b)=>a-b);
+    const typical=rates.length>=3 ? rates[Math.floor(rates.length/2)] : 0;
     const words = [], starts = [], ends = [];
     for (const [i,block] of blocks.entries()) {
       const end = Math.min(duration,blocks[i+1]?.at ?? duration);
-      const span = end - block.at;
+      let span = end - block.at;
       if (span <= 0 || !block.words.length) continue;
-      const weight = block.words.reduce((n,w)=>n+w.length+2,0);
+      const weight=weights[i];
+      const expected=weight*typical;
+      if (typical && (!blocks[i+1] || weights[i+1]) && span>Math.max(9000,expected*2.5))
+        span=Math.max(1200,expected);
       let used = 0;
       for (const w of block.words) {
         const start = block.at + span * used / weight;

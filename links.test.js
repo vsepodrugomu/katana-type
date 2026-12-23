@@ -4,6 +4,36 @@ const test=require("node:test");
 const assert=require("node:assert/strict");
 const {trackLink,StreamTrack,trackNames}=require("./links.js");
 const VoiceFilter=require("./vocal-filter.js");
+const {Timeline}=require("./link-voice.js");
+
+test("the player sample clock removes startup delay and re-anchors after buffering",()=>{
+  const timeline=new Timeline(6);
+  const chunk=(seconds,value)=>({at:Math.round(seconds*16000),data:Float32Array.of(value)});
+  timeline.append(chunk(.2,7));
+  timeline.append(chunk(1.1,1));
+  timeline.report(.25,1.25);
+  assert.equal(timeline.samples[1600],1);
+  assert.equal(timeline.samples.includes(7),false);
+  timeline.append(chunk(1.28,2));
+  timeline.report(.5,1.5);
+  timeline.append(chunk(3.2,0));
+  timeline.append(chunk(4.6,3));
+  timeline.report(.75,4.75);
+  assert.equal(timeline.samples[4480],2);
+  assert.equal(timeline.samples[9600],3);
+  assert.equal(timeline.samples.length,96000);
+  assert.throws(()=>timeline.report(4,4.9),/перемотан/);
+  assert.throws(()=>timeline.report(.1,5),/перемотан/);
+});
+
+test("a link scan limits samples to the actual song, including at a fractional end",()=>{
+  for (const invalid of [0,Infinity,NaN,1801]) assert.throws(()=>new Timeline(invalid));
+  const timeline=new Timeline(1.25);
+  timeline.report(1.2,1.2);
+  timeline.append({at:19999,data:Float32Array.of(.25,.5)});
+  assert.equal(timeline.samples.at(-1),.25);
+  assert.equal(timeline.samples.length,20000);
+});
 
 test("public song links accept known paths including mobile shares",()=>{
   for (const [service,path] of [
