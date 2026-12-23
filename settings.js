@@ -21,7 +21,8 @@ const decodeTheme = name => Object.fromEntries(themes[name].split(" ").map((hex,
 const defaults = {
   ...decodeTheme("Ронин"), typeface:"Dot", size:100, spacing:0, gap:68, cursor:"bar",
   letters:true, voice:"steel", volume:80, pitch:100, particles:true, sounds:true,
-  auto:false, hints:true, length:"all", pack:"full"
+  auto:false, hints:true, length:"all", pack:"full",
+  rhythm:reducedMotion.matches ? "off" : "sparks", rhythmLevel:65, weather:"off", density:45
 };
 
 function luminance(hex) {
@@ -84,6 +85,7 @@ function syncSettings() {
   syncControls();
   applyAppearance();
   sampleWords();
+  Visuals.sync();
 }
 
 function setupSettings() {
@@ -135,6 +137,7 @@ function setupSettings() {
         $(b.dataset.panel).hidden = b !== tab;
       }
       $("panels").scrollTop = 0;
+      Visuals.sync();
       $("options").querySelectorAll(".strike").forEach(fx => fx.remove());
     };
   }

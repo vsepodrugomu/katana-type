@@ -11,7 +11,7 @@ async function smoke() {
   const child = spawn(exe,args,{windowsHide:true,stdio:"inherit"});
   const [exit] = await once(child,"exit");
   assert.equal(exit,0);
-  console.log("Desktop, embedded dictionaries, scoring and local leaderboard passed.");
+  console.log("Desktop, dictionaries, scoring, leaderboard, local transcription and MP3 playback passed.");
 }
 
 smoke().catch(error=>{console.error(error);process.exitCode=1;});

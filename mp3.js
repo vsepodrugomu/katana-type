@@ -1,0 +1,87 @@
+"use strict";
+
+// Only read the tag, even for long recordings with large cover images.
+const MP3 = (() => {
+  function number(bytes, start, syncSafe = false) {
+    let n = 0;
+    for (const byte of bytes.subarray(start, start + 4))
+      n = n * (syncSafe ? 128 : 256) + byte;
+    return n;
+  }
+
+  function unsync(data) {
+    return data.filter((byte, i) => byte || data[i - 1] !== 255);
+  }
+
+  function readFrame(data, id) {
+    let encoding = ["windows-1252", "utf-16le", "utf-16be", "utf-8"][data[0]];
+    if (!encoding) return "";
+    const width = [1,2].includes(data[0]) ? 2 : 1;
+    let pos = 1;
+    function field() {
+      const start = pos;
+      while (pos < data.length && (data[pos] || (width === 2 && data[pos + 1]))) pos += width;
+      const bytes = data.subarray(start, pos);
+      pos += width;
+      if (data[0] === 1) {
+        if (bytes[0] === 254 && bytes[1] === 255) encoding = "utf-16be";
+        if (bytes[0] === 255 && bytes[1] === 254) encoding = "utf-16le";
+      }
+      return new TextDecoder(encoding).decode(bytes);
+    }
+    if (id === "SYLT") {
+      // Timestamp format 2 uses milliseconds. Format 1 counts MPEG frames.
+      if (data[4] !== 2 || data[5] > 1) return "";
+      pos = 6;
+      field();
+      const parts = [];
+      while (pos < data.length && parts.length < 20000) {
+        const part = field();
+        if (pos + 4 > data.length) return "";
+        const ms = number(data, pos);
+        pos += 4;
+        const stamp = Math.floor(ms / 60000) + ":" + ((ms % 60000) / 1000).toFixed(3).padStart(6,"0");
+        parts.push("<" + stamp + ">" + part.replace(/[\r\n]+/g, " "));
+      }
+      return parts.join("");
+    }
+    if (id === "USLT") {
+      pos = 4;
+      field();
+    }
+    if (id === "TXXX" && !/lyrics/i.test(field())) return "";
+    return field().trim();
+  }
+
+  async function read(file) {
+    const tags = {};
+    const header = new Uint8Array(await file.slice(0,10).arrayBuffer());
+    const version = header[3];
+    if (String.fromCharCode(...header.slice(0,3)) !== "ID3" || ![3,4].includes(version)) return tags;
+    const size = number(header, 6, true);
+    if (size > 32 * 1024 * 1024) return tags;
+    let bytes = new Uint8Array(await file.slice(10,10 + size).arrayBuffer());
+    const v4 = version === 4;
+    if (!v4 && (header[5] & 128)) bytes = unsync(bytes);
+    let pos = header[5] & 64 ? number(bytes, 0, v4) + (v4 ? 0 : 4) : 0;
+    while (pos + 10 <= bytes.length && bytes[pos]) {
+      const id = String.fromCharCode(...bytes.subarray(pos,pos + 4));
+      const length = number(bytes, pos + 4, v4);
+      const flags = bytes[pos + 9];
+      pos += 10;
+      if (pos + length > bytes.length) break;
+      let frame = bytes.subarray(pos, pos + length);
+      pos += length;
+      if (!["TPE1","TIT2","SYLT","USLT","TXXX"].includes(id) || length > 1024 * 1024) continue;
+      if (flags & (v4 ? 0x4c : 0xe0)) continue; // Compressed, encrypted or grouped.
+      if (v4 && ((header[5] & 128) || (flags & 2))) frame = unsync(frame);
+      if (v4 && (flags & 1)) frame = frame.subarray(4);
+      const value = readFrame(frame, id);
+      if (value) tags[id] ||= value;
+    }
+    return {artist:tags.TPE1, title:tags.TIT2, lyrics:tags.SYLT || tags.USLT || tags.TXXX};
+  }
+  return {read};
+})();
+
+if (typeof module !== "undefined") module.exports = MP3;

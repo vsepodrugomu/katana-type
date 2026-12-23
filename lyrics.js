@@ -1,0 +1,119 @@
+"use strict";
+
+const Lyrics = (() => {
+  const Base = typeof module !== "undefined" ? require("./round.js").TypingRound : TypingRound;
+  const stamp = /(\d{1,4}):([0-5]?\d(?:[.:]\d{1,3})?)/;
+  const square = new RegExp("\\[" + stamp.source + "\\]", "g");
+  const inline = new RegExp("<" + stamp.source + ">");
+  const token = new RegExp(inline.source + "|\\s+|[^\\s<]+|<","g");
+  const time = match => Math.round((Number(match[1]) * 60 + Number(match[2].replace(":", "."))) * 1000);
+
+  function clean(text, {lower, strip}) {
+    text = text.normalize().replace(/[\u200b-\u200f\ufeff]/g,"");
+    if (strip) text = text.replace(/[\p{P}\p{S}]/gu, "");
+    return lower ? text.toLowerCase() : text;
+  }
+
+  // Word-level timestamps win over line timestamps. Join timed syllables
+  // inside a word so the player never needs a space in the middle.
+  function parse(raw, duration, options) {
+    const groups = [];
+    let timed = false, offset = 0, count = 0;
+    const add = (at, words) => {
+      count += words.length;
+      if (count > 20000 || groups.length > 30000) throw new RangeError("Длина текста");
+      groups.push({at,words});
+      if (at !== null) timed = true;
+    };
+    for (const line of raw.split(/\r\n?|\n/)) {
+      const shift = line.match(/^\s*\[offset:\s*([+-]?\d{1,8})\]/i);
+      if (shift) offset = Number(shift[1]);
+      const text = line.replace(square,"").replace(/^\s*\[[^\]]+\]\s*$/, "").trim();
+      const anchors = Array.from(line.matchAll(square), time);
+      if (inline.test(text)) {
+        let at = anchors[0] ?? null, pending = null, word = "", list = [];
+        function flush() {
+          const value = clean(word,options);
+          if (value) list.push(value);
+          word = "";
+        }
+        for (const match of text.matchAll(token)) {
+          if (match[1]) pending = time(match);
+          else if (/^\s/.test(match[0])) flush();
+          else {
+            if (!word && pending !== null) {
+              if (list.length) add(at,list);
+              list = [];
+              at = pending;
+            }
+            pending = null;
+            word += match[0];
+          }
+        }
+        flush();
+        if (list.length) add(at,list);
+        if (pending !== null) add(pending,[]);
+      } else {
+        const words = clean(text, options).split(/\s+/).filter(Boolean);
+        if (anchors.length) for (const at of anchors) add(at,words);
+        else if (words.length) add(null,words);
+      }
+    }
+
+    // Group untimed runs by their preceding timestamp. An empty timed
+    // line marks the start of an instrumental break.
+    const blocks = [];
+    for (const group of groups) {
+      if (group.at === null && blocks.length) blocks.at(-1).words.push(...group.words);
+      else blocks.push({at:group.at === null ? 0 : group.at - offset, words:group.words.slice()});
+    }
+    blocks.sort((a,b) => a.at - b.at);
+    const words = [], starts = [], ends = [];
+    for (const [i,block] of blocks.entries()) {
+      const end = Math.min(duration,blocks[i+1]?.at ?? duration);
+      const span = end - block.at;
+      if (span <= 0 || !block.words.length) continue;
+      const weight = block.words.reduce((n,w)=>n+w.length+2,0);
+      let used = 0;
+      for (const w of block.words) {
+        const start = block.at + span * used / weight;
+        used += w.length + 2;
+        const stop = block.at + span * used / weight;
+        if (stop <= 0) continue;
+        words.push(w);
+        starts.push(Math.max(0,start));
+        ends.push(stop);
+      }
+    }
+    return {words,starts,ends,timed};
+  }
+
+  class SongRound extends Base {
+    constructor(song) {
+      super(song.words, song.audio.duration * 1000);
+      this.song = song;
+      this.start = 0;
+    }
+
+    elapsed() {
+      return this.song.audio.ended ? this.duration : Math.min(this.duration, this.song.audio.currentTime * 1000);
+    }
+
+    get opens() { return this.song.starts[this.index] - 650; }
+    get deadline() { return Math.min(this.duration, this.song.ends[this.index] + 550); }
+
+    type(char, now, auto) {
+      if (!this.target || this.elapsed() < this.opens || this.elapsed() >= this.deadline) return;
+      return super.type(this.song.lower ? char.toLowerCase() : char, now, auto);
+    }
+
+    stats() {
+      const data = super.stats();
+      data.wpm = Math.round(this.credit * 12000 / Math.max(1000, this.elapsed() / this.song.audio.playbackRate));
+      return data;
+    }
+  }
+  return {parse, SongRound};
+})();
+
+if (typeof module !== "undefined") module.exports = Lyrics;

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'none'; object-src 'none'; base-uri 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; media-src blob:; connect-src https://lrclib.net; object-src 'none'; base-uri 'none'">
   <title>Katana Type — игра на скорость печати</title>
   <link rel="icon" href="assets/katana.svg">
   <link rel="stylesheet" href="style.css">
@@ -12,15 +12,24 @@
   <script defer src="vocabulary.js"></script>
   <script defer src="words.js"></script>
   <script defer src="round.js"></script>
+  <script defer src="lyrics.js"></script>
+  <script defer src="mp3.js"></script>
+  <script defer src="links.js"></script>
+  <script defer src="vocal-filter.js"></script>
   <script defer src="leaderboard.js"></script>
   <script defer src="effects.js"></script>
+  <script defer src="visuals.js"></script>
   <script defer src="settings.js"></script>
   <script defer src="game.js"></script>
   <script defer src="scores.js"></script>
+  <script defer src="music.js"></script>
   <link rel="stylesheet" href="scores.css">
+  <link rel="stylesheet" href="music.css">
 </head>
 <body>
+  <canvas id="atmosphere" aria-hidden="true"></canvas>
   <svg xmlns="http://www.w3.org/2000/svg" class="icons" aria-hidden="true">
+    <symbol id="note" viewBox="0 0 16 16"><path d="M4 3h4V2h4V1h3v11h-1v1h-4v-1H9V9h1V8h3V5h-3v1H6v8H5v1H1v-1H0v-3h1v-1h3z"/></symbol>
     <symbol id="cup" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M3 1h10v2h3v4h-1v1h-1v1h-3v1h-1v1H9v2h3v2H4v-2h3v-2H6v-1H5V9H2V8H1V7H0V3h3zm0 4H1v1h1v1h1zm10 0v2h1V6h1V5zM5 3v4h1v1h1V6H6V3z"/></symbol>
     <symbol id="sound" viewBox="0 0 16 16"><path d="M0 6h3V5h1V4h1V3h1V2h2v12H6v-1H5v-1H4v-1H3v-1H0zm10-1h1v1h1v4h-1v1h-1zm2-3h1v1h1v1h1v2h1v4h-1v2h-1v1h-1v1h-1v-2h1v-2h1V6h-1V4h-1z"/></symbol>
     <symbol id="mute" viewBox="0 0 16 16"><path d="M0 6h3V5h1V4h1V3h1V2h2v12H6v-1H5v-1H4v-1H3v-1H0zm10 0h2v1h1V6h2v2h-1v1h1v2h-2v-1h-1v1h-2V9h1V8h-1z"/></symbol>
@@ -35,6 +44,7 @@
   <header>
     <h1><img src="assets/katana.svg" alt="">KATANA<span>TYPE</span></h1>
     <nav aria-label="Меню">
+      <button id="music" title="Печатать под песню" aria-label="Музыка"><svg><use href="#note"/></svg><span>Музыка</span></button>
       <button id="records" title="Таблица лидеров и смена ника" aria-label="Таблица лидеров"><span id="player"></span><svg><use href="#cup"/></svg></button>
       <button id="audio" aria-label="Звук"><svg><use href="#sound"/></svg></button>
       <button id="settings" title="Настройки" aria-label="Настройки"><svg><use href="#gear"/></svg></button>
@@ -43,6 +53,10 @@
 
   <main>
     <section class="hud" aria-label="Параметры и показатели">
+      <div id="nowPlaying" hidden>
+        <button id="pause" aria-label="Пауза"><svg viewBox="0 0 16 16"><path d="M2 1h4v14H2zm8 0h4v14h-4z"/></svg></button>
+        <span id="trackName"></span><output id="songTime"></output>
+      </div>
       <div class="timing">
         <svg><use href="#clock"/></svg>
         <div id="durations" role="group" aria-label="Длительность">
@@ -81,11 +95,79 @@
       <button class="primary" id="again">Ещё раз</button>
     </section>
     <div id="notice" role="status"></div>
+    <div id="transport" hidden>
+      <button id="leave"><kbd>Esc</kbd> К словам</button>
+      <button id="togglePause"><kbd>Enter</kbd> <span>Пауза</span></button>
+      <button id="lag" title="Сдвинуть текст назад на полсекунды" hidden>← −0,5 с</button>
+      <button id="lead" title="Сдвинуть текст вперёд на полсекунды" hidden>+0,5 с →</button>
+      <button id="jump" hidden>Пропустить вступление</button>
+      <button id="replay"><kbd>Tab</kbd> Заново</button>
+    </div>
     <footer>
       <div id="cutHint"><kbd>Пробел</kbd> удар катаной</div>
       <button id="restart" title="Начать заново"><kbd>Tab</kbd> заново</button>
     </footer>
   </main>
+
+  <dialog id="songSetup" aria-labelledby="songTitle">
+    <form method="dialog"><button class="close" aria-label="Закрыть">×</button></form>
+    <h2 id="songTitle"><svg><use href="#note"/></svg> Печатать под музыку</h2>
+    <div id="sources">
+      <button id="fileMode" aria-pressed="true">Файл MP3</button>
+      <button id="urlMode" aria-pressed="false">Ссылка на песню</button>
+    </div>
+    <input id="mp3" type="file" accept=".mp3,audio/mpeg" hidden>
+    <button id="chooseTrack"><svg><use href="#note"/></svg><span>Выбрать MP3</span><output id="trackLength"></output></button>
+    <section id="linkPanel" hidden>
+      <form id="openTrack"><input type="url" required id="trackURL" placeholder="VK, SoundCloud, Яндекс Музыка или Spotify" aria-label="Ссылка на трек" maxlength="2048"><button>Открыть</button></form>
+      <p id="linkHelp" role="status">Откройте ссылку и запустите трек в своём плеере. Вернитесь сюда и подключите его через Windows.</p>
+      <div id="linkActions" hidden>
+        <button id="attachPlayer">Подключить плеер Windows</button>
+        <input id="linkDuration" aria-label="Длительность в минутах и секундах" placeholder="мин:сек" maxlength="6">
+        <button id="manualClock">Вручную</button>
+      </div>
+    </section>
+    <label class="online"><input type="checkbox" id="lookup">Если текста нет, искать его в LRCLIB</label>
+    <p class="privacy">В сеть уходят только название и исполнитель. MP3 остаётся у вас.</p>
+    <div class="trackFields">
+      <input id="artist" maxlength="160" placeholder="Исполнитель" aria-label="Исполнитель">
+      <input id="title" maxlength="160" placeholder="Название песни" aria-label="Название песни">
+      <button id="searchLyrics">Найти текст</button>
+    </div>
+    <div id="vocalTools" hidden>
+      <label>Если текста нет<select id="vocalLanguage" aria-label="Распознавание вокала">
+        <option value="auto">Определить язык</option>
+        <option value="ru">Русский</option>
+        <option value="en">English</option>
+        <option value="off">Не распознавать</option>
+      </select></label>
+      <button id="recognize" disabled>Распознать вокал</button>
+    </div>
+    <label id="cleanLabel" hidden><input type="checkbox" id="cleanVoice">Приглушать инструменты при распознавании</label>
+    <div class="lyricsHead">
+      <label for="lyrics">Текст песни</label>
+      <input id="lyricsFile" type="file" accept=".txt,.lrc" hidden>
+      <button id="importLyrics">Открыть LRC / TXT</button>
+    </div>
+    <textarea id="lyrics" maxlength="150000" spellcheck="false" placeholder="Вставьте слова песни или текст с метками времени&#10;[00:12.50] Первая строка&#10;[00:16.00] Вторая строка"></textarea>
+    <div id="markTools" hidden>
+      <button id="listenTrack">Слушать</button>
+      <input id="seekTrack" type="range" min="0" value="0" step="0.01" aria-label="Позиция в песне">
+      <output id="position">0:00</output>
+      <button id="markLine" title="Поставить время в строке с курсором и перейти к следующей">Метка строки</button>
+    </div>
+    <p id="lyricStatus" role="status"></p>
+    <progress id="voiceProgress" aria-label="Распознавание вокала" max="100" hidden></progress>
+    <div class="filters">
+      <label><input id="strip" type="checkbox">Убрать пунктуацию</label>
+      <label><input id="lower" type="checkbox">Только строчные буквы</label>
+    </div>
+    <div class="songActions">
+      <label>Темп<select id="rate"><option value="0.5">0,5×</option><option value="0.75">0,75×</option><option value="1" selected>1×</option><option value="1.25">1,25×</option></select></label>
+      <span id="syncType"></span>
+      <button class="primary" id="startSong" disabled>Играть</button>
+    </div>
+  </dialog>
 
   <dialog id="options" aria-labelledby="optionsTitle">
     <form method="dialog"><button class="close" aria-label="Закрыть">×</button></form>
@@ -93,13 +175,27 @@
     <div class="tabs" id="tabs">
       <button data-panel="colors">Цвета</button><button data-panel="textPanel">Текст</button>
       <button data-panel="sword">Катана</button><button data-panel="play">Игра</button>
+      <button data-panel="visualPanel">Эффекты</button>
       <button data-panel="profiles">Мои</button>
     </div>
     <div id="preview">
+      <canvas id="visualPreview" aria-hidden="true"></canvas>
       <div class="katana"><div class="handle"></div><div class="guard"></div><div class="blade"><div class="steel"></div></div></div>
       <div id="sample"><span class="active word" id="sampleWord"></span><span class="word" id="sampleNext"></span></div>
     </div>
     <div id="panels">
+      <section id="visualPanel" hidden>
+        <label>Под бит песни<select id="rhythm">
+          <option value="off">Без эффектов</option><option value="sparks">Искры</option>
+          <option value="ripple">Волны</option><option value="spectrum">Эквалайзер</option>
+        </select></label>
+        <label>Яркость эффекта<input type="range" id="rhythmLevel" min="10" max="100" step="5"><output for="rhythmLevel"></output></label>
+        <label>Фон<select id="weather">
+          <option value="off">Без осадков</option><option value="rain">Дождь</option><option value="snow">Снег</option>
+        </select></label>
+        <label>Густота осадков<input type="range" id="density" min="10" max="100" step="5"><output for="density"></output></label>
+        <p>В песне эффект реагирует на бас и верные нажатия. Дождь и снег видны во всех режимах.</p>
+      </section>
       <section id="colors">
         <div class="themes" id="themes"></div>
         <div class="colorGrid" id="palette"></div>

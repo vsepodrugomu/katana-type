@@ -27,13 +27,10 @@ function generateWords(lang, intro = false, length = "all", pack = "full") {
   return words;
 }
 
-class Round {
-  constructor(lang, seconds, intro, length = "all", pack = "full") {
-    this.lang = lang;
-    this.duration = seconds * 1000;
-    this.length = length;
-    this.pack = pack;
-    this.words = generateWords(lang, intro, length, pack);
+class TypingRound {
+  constructor(words, duration) {
+    this.words = words;
+    this.duration = duration;
     this.start = null;
     this.index = 0;
     this.entry = "";
@@ -79,7 +76,6 @@ class Round {
       this.streak = 0;
     }
     this.index++;
-    if (this.words.length - this.index < 80) this.words = this.words.concat(generateWords(this.lang, false, this.length, this.pack));
     this.entry = "";
     return correct ? "cut" : "skip";
   }
@@ -97,4 +93,20 @@ class Round {
   }
 }
 
-if (typeof module !== "undefined") module.exports = { Round, generateWords };
+class Round extends TypingRound {
+  constructor(lang, seconds, intro, length = "all", pack = "full") {
+    super(generateWords(lang, intro, length, pack), seconds * 1000);
+    this.lang = lang;
+    this.length = length;
+    this.pack = pack;
+  }
+
+  commit(space) {
+    const result = super.commit(space);
+    if (this.words.length - this.index < 80)
+      this.words = this.words.concat(generateWords(this.lang, false, this.length, this.pack));
+    return result;
+  }
+}
+
+if (typeof module !== "undefined") module.exports = { Round, TypingRound, generateWords };

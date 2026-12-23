@@ -1,0 +1,118 @@
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const {parse,SongRound} = require("./lyrics.js");
+const MP3 = require("./mp3.js");
+const {toLyrics,recognize} = require("./desktop/transcribe.cjs");
+
+test("vocal timestamps preserve Russian words, punctuation and instrumental gaps", () => {
+  const text = toLyrics([
+    "[00:00:00.000 --> 00:00:01.000] [Music]",
+    "[00:00:01.000 --> 00:00:01.700]  Солнце",
+    "[00:00:01.700 --> 00:00:02.200]  встаёт",
+    "[00:00:02.200 --> 00:00:02.400] !",
+    "[00:01:00.310 --> 00:01:01.200]  Рассвет"
+  ].join("\r\n"));
+  const song = parse(text,65000,{});
+  assert.deepEqual(song.words,["Солнце","встаёт!","Рассвет"]);
+  assert.deepEqual(song.starts,[1000,1700,60310]);
+  assert.deepEqual(song.ends,[1700,2200,61200]);
+  assert.deepEqual(parse(text,65000,{strip:true,lower:true}).words,["солнце","встаёт","рассвет"]);
+});
+
+test("vocal output skips empty cues and retains words at equal timestamps", () => {
+  assert.equal(toLyrics("noise\n[00:00:00.000 --> 00:00:01.000]  [Music]"),"");
+  const text = toLyrics("[00:00:01.000 --> 00:00:01.000] One\n[00:00:01.000 --> 00:00:02.000] day");
+  assert.deepEqual(parse(text,3000,{}).words,["One","day"]);
+});
+
+test("the native speech bridge accepts no paths or arbitrary CLI arguments", () => {
+  assert.throws(()=>recognize(".","my.mp3","ru"),TypeError);
+  assert.throws(()=>recognize(".",new Uint8Array(4),"-h"),TypeError);
+});
+
+test("case and punctuation can be changed independently without editing the source", () => {
+  const raw = "Ёж, Hello! it's 2026…";
+  for (const [lower,strip,expected] of [
+    [false,false,["Ёж,","Hello!","it's","2026…"]],
+    [true,false,["ёж,","hello!","it's","2026…"]],
+    [false,true,["Ёж","Hello","its","2026"]],
+    [true,true,["ёж","hello","its","2026"]]
+  ]) {
+    const data = parse(raw,20000,{lower,strip});
+    assert.deepEqual(data.words,expected);
+    assert.equal(data.timed,false);
+    assert.equal(data.starts[0],0);
+    assert.equal(data.ends.at(-1),20000);
+  }
+  assert.equal(parse("! …",1000,{strip:true}).words.length,0);
+});
+
+test("LRC supports offsets, repeated timestamps, gaps, headers and out-of-range lines", () => {
+  const raw = "[ar:artist]\n[offset:+250]\n[00:02.25][00:10.25]Вода река\n[00:06.25]\n[00:18]end";
+  const data = parse(raw,14000,{});
+  assert.deepEqual(data.words,["Вода","река","Вода","река"]);
+  assert.deepEqual(data.starts,[2000,4000,10000,12000]);
+  assert.deepEqual(data.ends,[4000,6000,12000,14000]);
+  assert.equal(data.timed,true);
+  assert.throws(()=>parse("[00:00]".repeat(2001)+"word ".repeat(10),1000,{}),RangeError);
+});
+
+test("enhanced LRC preserves word boundaries and joins syllables", () => {
+  const data = parse("[00:01]<00:01.00>ве<00:01.5>тер <00:02.50>вода<00:04>",6000,{});
+  assert.deepEqual(data.words,["ветер","вода"]);
+  assert.deepEqual(data.starts,[1000,2500]);
+  assert.deepEqual(data.ends,[2500,4000]);
+});
+
+test("the audio clock controls early input, late skips and exact scoring", () => {
+  const audio = {duration:10,currentTime:0,playbackRate:1};
+  const round = new SongRound({audio,...parse("[00:02]Cat!\n[00:05]Dog",10000,{})});
+  round.type("C");
+  assert.equal(round.entry,"");
+  audio.currentTime = 2;
+  for (const c of "cat! ") round.type(c);
+  assert.equal(round.cuts,0);
+  audio.currentTime = 5;
+  for (const c of "Dog") round.type(c,0,true);
+  assert.equal(round.cuts,1);
+  assert.equal(round.target,undefined);
+  assert.equal(round.stats().wpm,7);
+  audio.currentTime = 10;
+  assert.equal(round.stats().left,0);
+  const late = new SongRound({audio,...parse("miss",10000,{})});
+  late.type("m");
+  assert.equal(late.entry,"");
+});
+
+function mp3(version, frames) {
+  function int(n) {
+    const bytes = Buffer.alloc(4);
+    bytes.writeUInt32BE(n);
+    return bytes;
+  }
+  const bytes = Buffer.concat(Object.entries(frames).map(([id,body]) =>
+    Buffer.concat([Buffer.from(id),int(body.length),Buffer.alloc(2),body])));
+  const size = bytes.length;
+  return new Blob(["ID3",Buffer.from([version,0,0,0,0,size>>7,size&127]),bytes]);
+}
+
+test("MP3 ID3v2.3 reads UTF-16 lyrics and UTF-8 track info", async () => {
+  const file = mp3(3,{
+    TIT2:Buffer.from("\x03Song"), TPE1:Buffer.from("\x03Artist"),
+    USLT:Buffer.concat([Buffer.from("\x01rus\0\0"),Buffer.from("\ufeffСнова ночь","utf16le")])
+  });
+  assert.deepEqual(await MP3.read(file),{artist:"Artist",title:"Song",lyrics:"Снова ночь"});
+  assert.deepEqual(await MP3.read(new Blob(["bad file"])),{});
+});
+
+test("MP3 ID3v2.4 prefers synchronised lyrics over plain text", async () => {
+  const file = mp3(4,{
+    USLT:Buffer.from("\x03eng\0plain"),
+    SYLT:Buffer.concat([Buffer.from("\x03eng\x02\x01\0Sun \0"),Buffer.from([0,0,3,232]),
+      Buffer.from("Moon\0"),Buffer.from([0,0,7,208])])
+  });
+  const result = parse((await MP3.read(file)).lyrics,5000,{});
+  assert.deepEqual(result.starts,[1000,2000]);
+  assert.deepEqual(result.words,["Sun","Moon"]);
+});

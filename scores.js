@@ -55,8 +55,8 @@ function updateBoard() {
 
 $("player").textContent = preferences.player;
 $("roundRank").onclick = $("records").onclick = () => {
-  scores.lang = round.lang;
-  scores.seconds = round.duration / 1000;
+  scores.lang = preferences.lang;
+  scores.seconds = preferences.seconds;
   $("nickname").value = preferences.player;
   $("playerNote").textContent = "";
   $("history").open = false;

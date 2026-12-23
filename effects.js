@@ -114,7 +114,7 @@ function strike(element, sparks) {
   const style = getComputedStyle(element);
   const fx = document.createElement("div");
   fx.className = "strike";
-  fx.lang = element.parentElement.lang;
+  fx.lang = element.lang || element.parentElement.lang;
   fx.ariaHidden = "true";
   Object.assign(fx.style, {
     left: rect.left + "px", top: rect.top + "px", width: rect.width + "px",
