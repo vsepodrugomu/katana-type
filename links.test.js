@@ -2,7 +2,7 @@
 
 const test=require("node:test");
 const assert=require("node:assert/strict");
-const {trackLink,StreamTrack,trackNames}=require("./links.js");
+const {trackLink,StreamTrack,trackNames,sharedLink,resolveSoundCloud}=require("./links.js");
 const VoiceFilter=require("./vocal-filter.js");
 const {Timeline}=require("./link-voice.js");
 
@@ -118,4 +118,35 @@ test("recognition filter attenuates bass and wide accompaniment without shifting
 test("mono silence stays silent through filtering",async()=>{
   const data=await VoiceFilter.isolate(new Float32Array(4000));
   assert.ok(data.every(value=>value===0));
+});
+
+test("shares, mobile hostnames and short links keep only the track",async()=>{
+  assert.equal(trackLink(sharedLink("Song (https://m.soundcloud.com/u/t/?si=7&secret_token=s-abc).")).href,
+    "https://soundcloud.com/u/t?secret_token=s-abc");
+  assert.equal(trackLink("m.vk.ru/audio-2_18").href,"https://vk.ru/audio-2_18");
+  const short="https://on.soundcloud.com/abc";
+  const redirect=location=>async(url,options)=>{
+    assert.equal(url,short);
+    assert.equal(options.redirect,"manual");
+    return new Response(null,{status:302,headers:{location}});
+  };
+  assert.equal(await resolveSoundCloud(short,redirect("https://soundcloud.com/test/song?si=42")),
+    "https://soundcloud.com/test/song");
+  assert.equal(await resolveSoundCloud(short,redirect("https://other.example/song.mp3")),null);
+  assert.equal(await resolveSoundCloud(short,redirect(short)),null);
+});
+
+test("stream volume is bounded and restored after a vocal scan",()=>{
+  const changes=[];
+  const track=new StreamTrack("VK Музыка",(action,value)=>{if(action==="volume") changes.push(value);});
+  track.volume=3;
+  track.volume=-1;
+  track.analysisMode(true);
+  track.volume=.37;
+  track.analysisMode(false);
+  track.volume=NaN;
+  assert.equal(track.volume,.37);
+  track.dispose();
+  track.volume=.7;
+  assert.deepEqual(changes,[1,0,1,.37]);
 });

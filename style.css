@@ -22,7 +22,8 @@
   --red: var(--accent,#ff4856);
   --paper: #f5f4f3;
   --muted: #929298;
-  --cut: polygon(0 4px,4px 4px,4px 0,calc(100% - 4px) 0,calc(100% - 4px) 4px,100% 4px,100% calc(100% - 4px),calc(100% - 4px) calc(100% - 4px),calc(100% - 4px) 100%,4px 100%,4px calc(100% - 4px),0 calc(100% - 4px));
+  --cut: inset(0 round 8px);
+  --ui:"Segoe UI",Plex,Arial,sans-serif;
 }
 * { box-sizing: border-box }
 [hidden],.icons { display:none !important }
@@ -30,7 +31,8 @@ body {
   margin: 0;
   background: var(--background,#000);
   color: var(--paper);
-  font: 500 20px/1.3 Pixel,monospace;
+  font: 400 17px/1.45 var(--ui);
+  -webkit-font-smoothing:antialiased;
   min-height: 100svh;
   display: grid;
   place-items: center;
@@ -48,7 +50,8 @@ button {
 button:hover { color: var(--paper) }
 button:focus-visible { outline: 2px solid var(--red); outline-offset: 3px }
 button:active { transform: translateY(2px) }
-svg { fill: currentColor; width: 22px; height: 22px; shape-rendering: crispEdges }
+svg { fill:currentColor; width:22px; height:22px }
+svg:has(use) { fill:none; stroke:currentColor; stroke-width:1.75; stroke-linecap:round; stroke-linejoin:round }
 header, h1, nav, nav button, .hud, .hud > *, #durations, #language, .stats div, footer, footer > *, .katana {
   display: flex;
   align-items: center;
@@ -59,18 +62,18 @@ header {
   width: min(89%, 1500px);
   justify-content: space-between;
 }
-h1 { margin: 0; font: 400 clamp(18px,1.6vw,27px)/1 Press; letter-spacing: -.05em }
-h1 span { color: var(--red); margin-left: .35em }
-h1 img { width: 2.45em; margin: -.25em .6em -.25em 0; image-rendering: pixelated }
+h1 { margin:0; font:750 clamp(20px,1.65vw,28px)/1 var(--ui); letter-spacing:.04em }
+h1 span { color:var(--red); margin-left:.22em; font-weight:500 }
+h1 img { width:2.1em; margin:-.25em .52em -.25em 0 }
 nav { gap: clamp(10px,1.25vw,25px) }
 nav button { width: 40px; height: 42px; justify-content: center; color: #b6b6ba }
 nav button:hover, nav button:focus-visible { color: var(--red) }
 nav svg { width: 24px; height: 24px }
 main { width: min(80vw,1120px); min-width: 0; position: relative; }
-.hud { font-size: clamp(19px,1.65vw,25px); gap: 1.15em; color: #aaaab0; }
+.hud { font-size:clamp(17px,1.45vw,22px); gap:1.15em; color:#aaaab0; font-variant-numeric:tabular-nums }
 .timing { gap: .6em; color: var(--red) }
-#durations { gap: .26em }
-#durations button { width: 2.12em; height: 1.55em; color: #aaaab0; clip-path: var(--cut); }
+#durations { gap:.15em; padding:3px; border-radius:11px; background:#161619 }
+#durations button { width:2.2em; height:1.7em; color:#b5b5bc; clip-path:var(--cut) }
 #durations button:is(:hover,:focus-visible) { color: white; background: #29292e }
 #durations [aria-pressed=true], #durations [aria-pressed=true]:hover { color: var(--on-accent); background: var(--red); font-weight: 700 }
 #remaining { min-width: 3.2em; font-weight: 600; line-height: 1.55 }
@@ -88,24 +91,24 @@ main { width: min(80vw,1120px); min-width: 0; position: relative; }
 .stats div { gap:.3em; }
 .stats span { color: var(--paper) }
 .stats svg { color: var(--red); margin-right: .1em; }
-.katana { height: 26px; margin: clamp(14px,2.4vh,30px) 0 clamp(23px,4vh,54px); }
+.katana { height:24px; margin:clamp(14px,2.4vh,30px) 0 clamp(23px,4vh,54px) }
 .handle {
   width: 10.5%;
-  height: 12px;
+  height:12px; border-radius:4px;
   background: url(assets/wrap.svg) left center / auto 100% repeat-x, var(--grip);
   border-inline: 5px solid var(--blade);
 }
-.guard { width: 6px; height: 100%; background:var(--blade); box-shadow: 4px 0 #0006 inset; margin-inline: 2px }
+.guard { width:6px; height:100%; border-radius:3px; background:var(--blade); box-shadow:3px 0 #0006 inset; margin-inline:2px }
 .blade {
   flex: 1;
   background: #262628;
-  height: 8px;
-  clip-path: polygon(0 0,100% 0,100% 25%,calc(100% - 4px) 25%,calc(100% - 4px) 50%,calc(100% - 9px) 50%,calc(100% - 9px) 75%,calc(100% - 16px) 75%,calc(100% - 16px) 100%,0 100%);
+  height:6px;
+  clip-path:polygon(0 0,100% 0,calc(100% - 17px) 100%,0 100%);
 }
 #progress,.steel { height: 100%; background:linear-gradient(#0007 50%,transparent 50%),var(--blade); transform-origin:left }
 #progress.low { background-color:var(--mistake) }
 #arena {
-  --base:clamp(34px,3vw,44px);
+  --base:clamp(31px,2.8vw,42px);
   font-size:min(calc(var(--base) * var(--size)), var(--cap,7.3vw), 72px);
   position: relative;
   cursor: text;
@@ -136,7 +139,7 @@ main { width: min(80vw,1120px); min-width: 0; position: relative; }
   [data-letters=blade] .glyph.typed { position:relative; animation:cutLetter 190ms ease-out }
   [data-letters=blade] .glyph.typed::after {
     content:""; position:absolute; pointer-events:none; left:-15%; width:135%; top:53%; height:.055em;
-    background:var(--blade); box-shadow:0 0 .11em var(--cut); opacity:0;
+    background:var(--blade); box-shadow:0 0 .11em var(--slash); opacity:0;
     animation:cutTrail 210ms ease-out;
   }
   [data-letters=fall] .glyph.typed { animation:fall 205ms ease-out }
@@ -147,7 +150,7 @@ main { width: min(80vw,1120px); min-width: 0; position: relative; }
 }
 @keyframes cutLetter {
   0% { transform:skewX(-16deg) translateX(.09em); color:var(--blade) }
-  42% { transform:skewX(8deg) translateX(-.04em); color:var(--cut) }
+  42% { transform:skewX(8deg) translateX(-.04em); color:var(--slash) }
 }
 @keyframes cutTrail {
   0% { transform:rotate(-39deg) translateX(-52%) scaleX(.1); opacity:.5 }
@@ -164,11 +167,11 @@ main { width: min(80vw,1120px); min-width: 0; position: relative; }
   60% { transform:scale(.88) rotate(3deg) }
 }
 @keyframes glitch {
-  0%,50% { text-shadow:-.08em 0 var(--cut),.08em 0 #53deff; transform:translateY(.025em) }
-  25%,75% { text-shadow:.06em 0 var(--cut),-.06em 0 #53deff; transform:translateX(-.04em) }
+  0%,50% { text-shadow:-.08em 0 var(--slash),.08em 0 #53deff; transform:translateY(.025em) }
+  25%,75% { text-shadow:.06em 0 var(--slash),-.06em 0 #53deff; transform:translateX(-.04em) }
 }
 @keyframes shine {
-  0%,20% { color:var(--active); text-shadow:0 0 .09em var(--blade),0 0 .28em var(--typed),0 0 .5em var(--cut) }
+  0%,20% { color:var(--active); text-shadow:0 0 .09em var(--blade),0 0 .28em var(--typed),0 0 .5em var(--slash) }
   100% { text-shadow:0 0 0 transparent }
 }
 @keyframes ink {
@@ -203,7 +206,7 @@ footer > * { gap:.6em; }
 kbd { font: inherit; font-size: .9em; color:#cacace; line-height:1.55; padding:0 .6em; border:2px solid #3b3b40; box-shadow:0 2px #3b3b40; background:#141416; border-radius:4px; }
 #restart:hover kbd { border-color:var(--red); box-shadow:0 2px var(--red) }
 dialog {
-  width:min(440px,92vw); max-height:90svh; border:2px solid #383838;
+  width:min(440px,92vw); max-height:90svh; border:1px solid #383838; border-radius:18px;
   background:#0b0b0c; color:var(--paper); padding: 28px;
 }
 dialog::backdrop { background:#000c }
@@ -218,7 +221,21 @@ td { padding:8px 0 }
 #results { text-align:center }
 #summary { display:flex; justify-content:center; gap:2.5em; color:var(--muted); margin:1.5em auto }
 #summary strong { display:block; font-size:1.7em; color:var(--paper) }
-.primary { padding:.45em 1.6em; background: var(--red); color:#000; clip-path:var(--cut); font-weight:700; font-size:22px }
+.primary { padding:.55em 1.55em; background:var(--red); color:#120407; clip-path:var(--cut); font-weight:600; font-size:17px }
+button,input:not([type=checkbox]),textarea,select,#languages { border-radius:8px }
+#newRelease { width:min(510px,94vw); padding:28px; background:#141417; border-color:#323238 }
+#releaseVersion { color:#ff828c; font-weight:600; font-size:15px }
+#releaseTitle { margin:4px 0 16px; color:#f4f4f6; font-size:27px }
+#releaseNotes { padding-left:1.25em; font-size:16px; color:#dfdfe5; line-height:1.48 }
+#releaseNotes li { margin:9px 0; padding-left:4px }
+#releaseNotes li::marker { color:#ff6574 }
+#releaseStatus { font-size:14px; color:#afafb9; margin:12px 0 0 }
+#releaseBar { width:100%; accent-color:#ff6574 }
+.releaseActions { display:flex; gap:12px; margin-top:24px }
+.releaseActions button { flex:1 }
+#later { color:#dddde2; background:#27272c; padding:10px }
+#later:hover { background:#36363b }
+#newRelease button:disabled { opacity:.65; cursor:default }
 @media (max-width: 860px) {
   main, header { width:89vw }
   .hud { gap:.7em }

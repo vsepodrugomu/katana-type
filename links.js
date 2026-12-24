@@ -1,7 +1,11 @@
 "use strict";
 
 function trackLink(input) {
-  if (typeof input !== "string" || input.length>2048 || /[\u0000-\u001f\\]/.test(input)) return null;
+  if (typeof input !== "string" || input.length>2048) return null;
+  input=input.trim();
+  if (/[\u0000-\u001f\\]/.test(input)) return null;
+  if (/^(?:(?:m|www|on)\.)?(?:soundcloud\.com|vk\.(?:ru|com)|music\.yandex\.[a-z]+)\//i.test(input))
+    input="https://"+input;
   let url;
   try { url = new URL(input.trim()); } catch { return null; }
   if (url.protocol!=="https:" || url.port || url.username || url.password) return null;
@@ -20,12 +24,41 @@ function trackLink(input) {
        /^\/music\/(?:track|song)\/[\w-]+$/.test(path) ||
        (/^\/(?:music|audios?-?\d*)$/.test(path) && /^audio-?\d+_\d+/.test(url.searchParams.get("z")||""))))
     service="VK Музыка";
+  if (service==="SoundCloud" && host!=="on.soundcloud.com") {
+    url.hostname="soundcloud.com";
+    url.pathname=path;
+    for (const key of [...url.searchParams.keys()]) if (key!=="secret_token") url.searchParams.delete(key);
+  }
+  if (service==="VK Музыка" && host.startsWith("m.")) url.hostname=host.slice(2);
   if (!service && /\.mp3$/i.test(path)) service="MP3";
   if (!service) return null;
   url.hash="";
   return {service,href:url.href};
 }
 
+function sharedLink(text) {
+  if (trackLink(text)) return text.trim();
+  const found=text.match(/https:\/\/[^\s<>"«»]+/ig) || [];
+  if (found.length!==1) return text;
+  const link=found[0].replace(/[.,;!)\]]+$/,"");
+  return trackLink(link) ? link : text;
+}
+
+async function resolveSoundCloud(input,request=fetch) {
+  let link=trackLink(input);
+  if (link?.service!=="SoundCloud") return null;
+  const signal=AbortSignal.timeout(7000);
+  for (let n=0;n<4;n++) {
+    if (new URL(link.href).hostname!=="on.soundcloud.com") return link.href;
+    const response=await request(link.href,{credentials:"omit",redirect:"manual",signal});
+    await response.body?.cancel();
+    const location=response.headers.get("location");
+    if (!location || response.status<300 || response.status>=400) return null;
+    link=trackLink(new URL(location,link.href).href);
+    if (link?.service!=="SoundCloud") return null;
+  }
+  return null;
+}
 
 // The playhead follows media reports, never a free-running wall clock.
 // Limit interpolation to a fraction of a second if the network stalls.
@@ -40,6 +73,17 @@ class StreamTrack {
     this.offset=0;
     this.position=0;
     this.updated=0;
+    this.level=1;
+  }
+  get volume() { return this.level; }
+  set volume(value) {
+    if (!Number.isFinite(value)) return;
+    this.level=Math.min(1,Math.max(0,value));
+    if (!this.disposed && !this.analyzing) this.send("volume",this.level);
+  }
+  analysisMode(active) {
+    this.analyzing=active;
+    if (!this.disposed) this.send("volume",active ? 1 : this.level);
   }
   get currentTime() {
     const delta=this.paused || this.waiting ? 0 : Math.min(.25,(performance.now()-this.updated)/1000);
@@ -75,7 +119,7 @@ class StreamTrack {
     clearTimeout(this.timeout);
     this.timeout=setTimeout(()=>{
       if (this.paused || this.waiting) this.blocked=true;
-    },6000);
+    },12000);
   }
   pause() {
     clearTimeout(this.timeout);
@@ -100,4 +144,4 @@ function trackNames(title,artist="") {
     {artist:artist.trim(),title:clean};
 }
 
-if (typeof module!=="undefined") module.exports={trackLink,StreamTrack,trackNames};
+if (typeof module!=="undefined") module.exports={trackLink,StreamTrack,trackNames,sharedLink,resolveSoundCloud};

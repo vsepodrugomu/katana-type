@@ -15,6 +15,8 @@ contextBridge.exposeInMainWorld("gameDisplay",{
 });
 
 contextBridge.exposeInMainWorld("streamView", {
+  chooseMP3: () => ipcRenderer.invoke("song:choose"),
+  resolveSoundCloud: url => ipcRenderer.invoke("stream:resolve",url),
   searchGenius: query => ipcRenderer.invoke("genius:search",query),
   closeGenius: () => ipcRenderer.send("genius:close"),
   load: url => ipcRenderer.invoke("stream:load",url),

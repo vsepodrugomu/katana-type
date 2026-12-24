@@ -18,7 +18,11 @@ function readRelease(data,current) {
     throw new Error("Invalid release metadata");
   const previous=current.split(".").map(Number);
   const delta=version.split(".").map((n,i)=>Number(n)-previous[i]).find(n=>n!==0);
-  return delta>0 ? {version,size,sha256} : null;
+  if (!(delta>0)) return null;
+  const release={version,size,sha256};
+  if (Array.isArray(data.notes))
+    release.notes=data.notes.filter(s=>typeof s==="string" && s.trim()).slice(0,8).map(s=>s.trim().slice(0,240));
+  return release;
 }
 
 // Neither the renderer nor the manifest can supply an executable URL.
@@ -109,7 +113,7 @@ function installUpdates(win,selfTest) {
   const current=app.getVersion();
   let state={current,portable,phase:"idle"},job,release,staged,partial;
   function show(phase,extra={}) {
-    state={current,portable,phase,version:release?.version,size:release?.size,...extra};
+    state={current,portable,phase,version:release?.version,size:release?.size,notes:release?.notes,...extra};
     if (!page.isDestroyed()) page.send("update:state",state);
   }
   function discard() {

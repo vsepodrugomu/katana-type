@@ -7,7 +7,9 @@ const preferences = {
   ...defaults, seconds: 30, lang: "ru", records: {}, player:"Игрок", boards:{}
 };
 try {
-  Object.assign(preferences, JSON.parse(localStorage.getItem("katana-type-v1")));
+  const saved=JSON.parse(localStorage.getItem("katana-type-v1"));
+  Object.assign(preferences,saved);
+  if (saved && !("songCursor" in saved) && saved.typeface==="Dot") preferences.typeface=defaults.typeface;
 } catch { /* Local storage may be disabled for file URLs. */ }
 
 function save() {
@@ -69,9 +71,11 @@ function focusTyping() {
 
 function addWords(first) {
   const batch = document.createDocumentFragment();
+  let index=first;
   for (const text of round.words.slice(first, first + 60)) {
     const span = document.createElement("span");
     span.className = "word";
+    if (round.song) span.dataset.index=index++;
     if (round.song) span.lang = /[а-яё]/i.test(text) ? "ru" : "en";
     span.dataset.text = span.textContent = text;
     batch.append(span);
@@ -316,6 +320,7 @@ for (const dialog of document.querySelectorAll("dialog")) {
 
 document.addEventListener("keydown", e => {
   if (pausedAt !== null || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+  if (e.target===$("liveVolume") && /^(Arrow|Home|End|Page)/.test(e.key)) return;
   if (!$("languages").hidden) {
     if (e.key === "Escape") setLanguages(false);
     return;

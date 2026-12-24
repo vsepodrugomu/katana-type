@@ -2,13 +2,14 @@
 
 const {WebContentsView,ipcMain,session}=require("electron");
 const path=require("node:path");
-const {trackLink}=require("../links.js");
+const {trackLink,resolveSoundCloud}=require("../links.js");
 const {readSong}=require("./genius.cjs");
 
 // Keep remote pages away from the game's preload, files, storage and permissions.
 function installStream(win) {
   const page=win.webContents;
   const trusted=e=>e.sender===page && e.senderFrame===page.mainFrame;
+  ipcMain.handle("stream:resolve",(event,href)=>trusted(event) ? resolveSoundCloud(href).catch(()=>null) : null);
   let active,sequence=0;
   // Electron checks tab audio permission on the source session. Authorize
   // only our local renderer, once, for an audio-only request on this player.
@@ -68,6 +69,7 @@ function installStream(win) {
   function close() {
     if (!active) return;
     const {view}=active;
+    clearTimeout(active.retry);
     active=null;
     if (!win.isDestroyed()) win.contentView.removeChildView(view);
     if (!view.webContents.isDestroyed()) view.webContents.close();
@@ -129,32 +131,52 @@ function installStream(win) {
       disableDialogs:true,backgroundThrottling:false,devTools:false
     }});
     const wc=view.webContents;
-    active={view,id};
+    active={view,id,volume:1};
     win.contentView.addChildView(view);
     view.setVisible(false);
     wc.setWindowOpenHandler(()=>({action:"deny"}));
     function navigate(event,href) {
-      const url=new URL(href);
+      const url=new URL(event.url || href);
       const allowed=vk ? /^(?:(?:m|www|id|login)\.)?vk\.(ru|com)$/ :
         /^(music|passport|id)\.yandex\.(ru|com|kz|by|uz|net)$/;
       if (url.protocol!=="https:" || url.port || !allowed.test(url.hostname)) event.preventDefault();
     }
     wc.on("will-navigate",navigate);
-    wc.on("will-redirect",(e,url,inPlace,main)=>{ if (main) navigate(e,url); });
+    wc.on("will-redirect",(e,url,inPlace,main)=>{ if (e.isMainFrame ?? main) navigate(e,url); });
+    wc.on("dom-ready",()=>{
+      if (active?.id===id) wc.send("web:command","volume",active.volume);
+    });
     const fail=()=>{
       if (active?.id===id && !page.isDestroyed()) page.send("stream:state",id,{error:true});
     };
     wc.on("render-process-gone",fail);
     const url=new URL(link.href);
     const album=url.pathname.match(/^\/album\/(\d+)\/track\/(\d+)/);
+    const vkAudio=url.pathname.match(/^\/(audio-?\d+_\d+(?:_[\w-]+)?)\/?$/);
+    let alternative;
     if (!vk && album) {
+      alternative=link.href;
       url.pathname="/iframe/album/"+album[1]+"/track/"+album[2];
       url.search="";
+    } else if (vk && vkAudio) {
+      const music=new URL("/music",url);
+      music.searchParams.set("z",vkAudio[1]);
+      alternative=music.href;
     }
-    wc.loadURL(url.href).catch(()=>{
-      if (active?.id!==id) return;
-      if (!vk && album) wc.loadURL(link.href).catch(fail);
-      else fail();
+    function retry() {
+      if (active?.id!==id || active.ready || !alternative || page.isDestroyed()) return;
+      const loaded=wc.getURL();
+      if (loaded && loaded!=="about:blank" && loaded!==url.href && !loaded.startsWith("chrome-error:")) return;
+      const href=alternative;
+      alternative=null;
+      clearTimeout(active.retry);
+      page.send("stream:state",id,{message:"Пробуем открыть трек на странице сервиса…"});
+      wc.loadURL(href).catch(e=>{ if (e.code!=="ERR_ABORTED") fail(); });
+    }
+    if (alternative) active.retry=setTimeout(retry,11000);
+    wc.loadURL(url.href).catch(e=>{
+      if (active?.id!==id || e.code==="ERR_ABORTED") return;
+      if (alternative) retry(); else fail();
     });
     return id;
   });
@@ -174,11 +196,19 @@ function installStream(win) {
   ipcMain.on("stream:command",(event,id,action,value)=>{
     if (!trusted(event) || !active || active.id!==id) return;
     if (action==="dispose") return close();
-    if (["play","pause","seek"].includes(action))
+    if (action==="volume") {
+      if (!Number.isFinite(value) || value<0 || value>1) return;
+      active.volume=value;
+    }
+    if (["play","pause","seek","volume"].includes(action))
       active.view.webContents.send("web:command",action,Number(value));
   });
   ipcMain.on("web:state",(event,state)=>{
     if (!active || active.view.webContents!==event.sender || event.senderFrame!==event.sender.mainFrame) return;
+    if (state?.duration>0) {
+      active.ready=true;
+      clearTimeout(active.retry);
+    }
     page.send("stream:state",active.id,state);
   });
 }

@@ -33,16 +33,16 @@
 <body>
   <canvas id="atmosphere" aria-hidden="true"></canvas>
   <svg xmlns="http://www.w3.org/2000/svg" class="icons" aria-hidden="true">
-    <symbol id="note" viewBox="0 0 16 16"><path d="M4 3h4V2h4V1h3v11h-1v1h-4v-1H9V9h1V8h3V5h-3v1H6v8H5v1H1v-1H0v-3h1v-1h3z"/></symbol>
-    <symbol id="cup" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M3 1h10v2h3v4h-1v1h-1v1h-3v1h-1v1H9v2h3v2H4v-2h3v-2H6v-1H5V9H2V8H1V7H0V3h3zm0 4H1v1h1v1h1zm10 0v2h1V6h1V5zM5 3v4h1v1h1V6H6V3z"/></symbol>
-    <symbol id="sound" viewBox="0 0 16 16"><path d="M0 6h3V5h1V4h1V3h1V2h2v12H6v-1H5v-1H4v-1H3v-1H0zm10-1h1v1h1v4h-1v1h-1zm2-3h1v1h1v1h1v2h1v4h-1v2h-1v1h-1v1h-1v-2h1v-2h1V6h-1V4h-1z"/></symbol>
-    <symbol id="mute" viewBox="0 0 16 16"><path d="M0 6h3V5h1V4h1V3h1V2h2v12H6v-1H5v-1H4v-1H3v-1H0zm10 0h2v1h1V6h2v2h-1v1h1v2h-2v-1h-1v1h-2V9h1V8h-1z"/></symbol>
-    <symbol id="gear" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M6 0h4v2h2V1h2v1h1v2h-1v2h2v4h-2v2h1v2h-1v1h-2v-1h-2v2H6v-2H4v1H2v-1H1v-2h1v-2H0V6h2V4H1V2h1V1h2v1h2zm0 5v1H5v4h1v1h4v-1h1V6h-1V5z"/></symbol>
-    <symbol id="clock" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M5 0h6v2H9v1h2v1h1V3h2v2h-1v1h1v1h1v5h-1v1h-1v1h-1v1h-2v1H6v-1H4v-1H3v-1H2v-1H1V7h1V6h1V5h1V4h1V3h2V2H5zm1 5v1H4v1H3v5h1v1h2v1h4v-1h2v-1h1V7h-1V6h-2V5zm1 1h2v5H7z"/></symbol>
-    <symbol id="globe" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M5 0h6v1h2v1h1v1h1v2h1v6h-1v2h-1v1h-1v1h-2v1H5v-1H3v-1H2v-1H1v-2H0V5h1V3h1V2h1V1h2zm2 2v2H6v3h4V4H9V2zm-2 0H4v1H3v2H2v2h2V4h1zm6 0v2h1v3h2V5h-1V3h-1V2zM7 14h2v-2h1V9H6v3h1zm-2 0v-2H4V9H2v2h1v2h1v1zm6 0h1v-1h1v-2h1V9h-2v3h-1z"/></symbol>
-    <symbol id="bolt" viewBox="0 0 16 16"><path d="M8 0h5v2h-1v2h-1v2h4v1h-1v1h-1v1h-1v1h-1v1h-1v1H9v1H8v1H7v1H6v1H4v-2h1v-2h1V9H2V8h1V6h1V5h1V3h1V2h1V1h1z"/></symbol>
-    <symbol id="target" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M7 0h2v2h2v1h2v2h1v2h2v2h-2v2h-1v2h-2v1H9v2H7v-2H5v-1H3v-2H2V9H0V7h2V5h1V3h2V2h2zM6 4v1H5v1H4v4h1v1h1v1h4v-1h1v-1h1V6h-1V5h-1V4zm1 3h2v2H7z"/></symbol>
-    <symbol id="down" viewBox="0 0 12 8"><path d="M0 0h2v2h2v2h4V2h2V0h2v3h-2v2H8v2H4V5H2V3H0z"/></symbol>
+    <symbol id="note" viewBox="0 0 24 24"><path d="M9 17V5l12-2v12M9 9l12-2"/><ellipse cx="6" cy="17.5" rx="3" ry="2.5"/><ellipse cx="18" cy="15.5" rx="3" ry="2.5"/></symbol>
+    <symbol id="cup" viewBox="0 0 24 24"><path d="M6 3h12v5a6 6 0 0 1-12 0zM6 5H2v1a6 6 0 0 0 5 6M18 5h4v1a6 6 0 0 1-5 6M12 14v4M7 21h10l-2-3H9z"/></symbol>
+    <symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/></symbol>
+    <symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9l6 6m0-6-6 6"/></symbol>
+    <symbol id="gear" viewBox="0 0 24 24"><path d="M19.39 8.94 21.79 9.97 21.79 14.03 19.39 15.06 20.36 17.49 17.49 20.36 15.06 19.39 14.03 21.79 9.97 21.79 8.94 19.39 6.51 20.36 3.64 17.49 4.61 15.06 2.21 14.03 2.21 9.97 4.61 8.94 3.64 6.51 6.51 3.64 8.94 4.61 9.97 2.21 14.03 2.21 15.06 4.61 17.49 3.64 20.36 6.51Z"/><circle cx="12" cy="12" r="3.5"/></symbol>
+    <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="14" r="8"/><path d="M9 2h6m-3 0v4m0 4v4l3 2m3-8 2-2"/></symbol>
+    <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4" ry="9.5"/><path d="M3 12h18"/></symbol>
+    <symbol id="bolt" viewBox="0 0 24 24"><path d="M14 2 4 14h7l-1 8 10-12h-7z"/></symbol>
+    <symbol id="target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path stroke-width="3" d="m3 7 9 10 9-10"/></symbol>
   </svg>
 
   <header>
@@ -60,6 +60,10 @@
       <div id="nowPlaying" hidden>
         <button id="pause" aria-label="Пауза"><svg viewBox="0 0 16 16"><path d="M2 1h4v14H2zm8 0h4v14h-4z"/></svg></button>
         <span id="trackName"></span><output id="songTime"></output>
+        <label class="trackLevel" title="Громкость музыки"><svg><use href="#sound"/></svg>
+          <input type="range" min="0" max="100" id="liveVolume" aria-label="Громкость трека">
+          <output for="liveVolume"></output>
+        </label>
       </div>
       <div class="timing">
         <svg><use href="#clock"/></svg>
@@ -120,6 +124,18 @@
     </footer>
   </main>
 
+  <dialog id="newRelease" aria-labelledby="releaseTitle">
+    <div id="releaseVersion"></div>
+    <h2 id="releaseTitle">Что нового</h2>
+    <ul id="releaseNotes"></ul>
+    <progress id="releaseBar" hidden max="100" aria-label="Загрузка обновления"></progress>
+    <p id="releaseStatus" role="status"></p>
+    <div class="releaseActions">
+      <button id="later" autofocus>Позже</button>
+      <button id="updateNow" class="primary">Обновить</button>
+    </div>
+  </dialog>
+
   <dialog id="songSetup" aria-labelledby="songTitle">
     <form method="dialog"><button class="close" aria-label="Закрыть">×</button></form>
     <h2 id="songTitle"><svg><use href="#note"/></svg> Печатать под музыку</h2>
@@ -134,13 +150,18 @@
       <button id="urlMode" aria-pressed="false">Ссылка на песню</button>
     </div>
     <input id="mp3" type="file" accept=".mp3,audio/mpeg" hidden>
-    <button id="chooseTrack"><svg><use href="#note"/></svg><span>Выбрать MP3</span><output id="trackLength"></output></button>
+    <button id="chooseTrack" type="button"><svg><use href="#note"/></svg><span>Выбрать MP3 или перетащить сюда</span><output id="trackLength"></output></button>
     <section id="linkPanel" hidden>
-      <form id="openTrack"><input type="url" required id="trackURL" placeholder="SoundCloud, Яндекс Музыка, VK или MP3" aria-label="Ссылка на трек" maxlength="2048" autocomplete="off"><button>Загрузить</button></form>
+      <form id="openTrack"><input type="text" inputmode="url" required id="trackURL" placeholder="SoundCloud, Яндекс Музыка, VK или MP3" aria-label="Ссылка на трек" maxlength="2048" autocomplete="off"><button>Загрузить</button></form>
       <p id="linkHelp" role="status">Вставьте ссылку на песню. Плеер откроется здесь.</p>
       <p id="scanHint" hidden>Без меток игра один раз прослушает трек в фоне. Анализ идёт на компьютере, без микрофона.</p>
       <div id="streamBox" hidden></div>
     </section>
+    <label class="trackLevel">Громкость музыки
+      <input type="range" id="trackVolume" min="0" max="100"><output for="trackVolume"></output>
+    </label>
+    <p id="lyricStatus" role="status"></p>
+    <progress id="voiceProgress" aria-label="Распознавание вокала" max="100" hidden></progress>
     <label class="online"><input type="checkbox" id="lookup">Искать текст и метки автоматически</label>
     <label id="geniusOption" hidden><input type="checkbox" id="preferGenius">Брать слова с Genius, если доступны</label>
     <p class="privacy">Для поиска в LRCLIB, Genius и Lyrics.ovh отправляем название и исполнителя.</p>
@@ -172,8 +193,6 @@
       <output id="position">0:00</output>
       <button id="markLine" title="Поставить время в строке с курсором и перейти к следующей">Метка строки</button>
     </div>
-    <p id="lyricStatus" role="status"></p>
-    <progress id="voiceProgress" aria-label="Распознавание вокала" max="100" hidden></progress>
     <div class="filters">
       <label><input id="strip" type="checkbox">Убрать пунктуацию</label>
       <label><input id="lower" type="checkbox">Только строчные буквы</label>
@@ -201,6 +220,7 @@
     </div>
     <div id="panels">
       <section id="visualPanel" hidden>
+        <label>Курсор песни при отставании<input type="checkbox" id="songCursor"></label>
         <label>Под бит песни<select id="rhythm">
           <option value="off">Без эффектов</option><option value="sparks">Искры</option>
           <option value="ripple">Волны</option><option value="spectrum">Эквалайзер</option>

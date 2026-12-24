@@ -19,7 +19,8 @@ const themes = {
 const decodeTheme = name => Object.fromEntries(themes[name].split(" ").map((hex, i) =>
   [Object.keys(colorNames)[i], "#" + hex]));
 const defaults = {
-  ...decodeTheme("Ронин"), typeface:"Dot", size:100, spacing:0, gap:68, cursor:"bar",
+  ...decodeTheme("Ронин"), typeface:"Jet", size:100, spacing:0, gap:68, cursor:"bar",
+  songCursor:true,
   letters:"ink", voice:"steel", volume:80, pitch:100, particles:true, sounds:true,
   auto:false, hints:true, length:"all", pack:"full",
   rhythm:reducedMotion.matches ? "off" : "sparks", rhythmLevel:65, weather:"off", density:45
@@ -35,7 +36,7 @@ function applyAppearance() {
   const root = document.documentElement;
   const p = preferences;
   for (const key in colorNames) {
-    if (key !== "cut") root.style.setProperty("--" + key, p[key]);
+    root.style.setProperty(key === "cut" ? "--slash" : "--" + key, p[key]);
   }
   root.style.setProperty("--face", p.typeface);
   root.style.setProperty("--size", p.size / 100);

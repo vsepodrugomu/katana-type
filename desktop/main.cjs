@@ -1,6 +1,6 @@
 "use strict";
 
-const { app, BrowserWindow, session, ipcMain } = require("electron");
+const { app, BrowserWindow, session, ipcMain, dialog } = require("electron");
 const { installStream } = require("./stream.cjs");
 const { installDisplay } = require("./display.cjs");
 const { installUpdates } = require("./updates.cjs");
@@ -29,6 +29,26 @@ async function start() {
   });
   window.removeMenu();
   const page = window.webContents;
+  let choosing=false;
+  ipcMain.handle("song:choose",async event=>{
+    if (choosing || event.sender!==page || event.senderFrame!==page.mainFrame) return null;
+    choosing=true;
+    try {
+      const selection=check && process.env.KATANA_TEST_MP3;
+      const {canceled,filePaths}=selection ? {filePaths:[selection]} : await dialog.showOpenDialog(window,{
+        title:"Выберите песню",properties:["openFile","dontAddToRecent"],
+        filters:[{name:"Музыка MP3",extensions:["mp3"]}]
+      });
+      if (canceled || !filePaths.length) return null;
+      const file=filePaths[0];
+      if (path.extname(file).toLowerCase()!==".mp3") return {error:"Выберите файл MP3."};
+      const stat=await fs.promises.stat(file);
+      if (!stat.isFile() || !stat.size) return {error:"Файл пуст или недоступен."};
+      if (stat.size>128*1024*1024) return {error:"Для файлов больше 128 МБ перетащите MP3 на кнопку выбора."};
+      return {name:path.basename(file),bytes:await fs.promises.readFile(file)};
+    } catch { return {error:"Не удалось открыть файл. Можно перетащить MP3 в окно игры."}; }
+    finally { choosing=false; }
+  });
   const voiceDir = app.isPackaged ? path.join(process.resourcesPath,"voice") :
     path.join(__dirname,"..","build-cache","runtime");
   installStream(window);
@@ -126,8 +146,8 @@ async function start() {
       $("backSong").click();
       if (!$("geniusPanel").hidden || request || !draft.data.timed) return false;
       if (${fixture.length}) {
-        const speech = Uint8Array.from(atob("${fixture}"),c=>c.charCodeAt(0));
-        await selectTrack(new File([speech],"voice.mp3"));
+        $("chooseTrack").click();
+        await waitFor(()=>draft?.file?.name!=="test.mp3");
         await waitFor(()=>draft.ready && !recognizing);
         if (!draft.data.timed || draft.data.words.length < 3) return false;
         const plain=draft.data.words.join(" ");
@@ -140,6 +160,9 @@ async function start() {
         $("trackURL").value="https://vk.com/audio-1_2";
         loadLink();
         await waitFor(()=>draft?.ready);
+        $("trackVolume").value="27";
+        $("trackVolume").dispatchEvent(new Event("input"));
+        if (draft.audio.volume!==.27 || $("liveVolume").value!=="27") throw Error("Link volume");
         loadText(plain,"");
         await syncGenius("Test","Band",null);
         if (draft.data.syncSource!=="Whisper" || editor.value!==plain || $("startSong").disabled)
@@ -157,6 +180,15 @@ async function start() {
       $("startSong").click();
       await setupClosed;
       await waitFor(()=>round.song && round.elapsed() > 0);
+      $("liveVolume").value="37";
+      $("liveVolume").dispatchEvent(new Event("input"));
+      if (round.song.audio.volume!==.37 || $("trackVolume").value!=="37") throw Error("Local volume");
+      moveSongCursor(1,(round.song.starts[1]+round.song.ends[1])/2,true);
+      if (!words.children[1].classList.contains("songMark") ||
+          $("cueWord").style.getPropertyValue("--song-x")!=="50.00%") throw Error("Cursor position");
+      preferences.songCursor=false;
+      moveSongCursor(1,round.song.starts[1],true);
+      if (document.querySelector(".songMark")) throw Error("Cursor preference");
       for (const c of "мир ") enter(c);
       if (round.cuts !== 1 || round.target !== "ветер") return false;
       $("leave").click();

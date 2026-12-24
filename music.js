@@ -9,6 +9,21 @@ let recognizing = false,voiceJob;
 let revision = 0;
 let linkMode = false, openedLink, linkVersion = 0;
 const sourceDrafts = new Map();
+function setMusicVolume(value) {
+  const percent=Number.isFinite(value) ? Math.min(100,Math.max(0,Math.round(value))) : 70;
+  preferences.trackVolume=percent;
+  for (const id of ["trackVolume","liveVolume"]) {
+    $(id).value=percent;
+    $(id).nextElementSibling.textContent=percent+"%";
+  }
+  const tracks=new Set([monitor,draft?.audio,round.song?.audio,sourceDrafts.get(!linkMode)?.draft?.audio]);
+  for (const audio of tracks) if (audio && !audio.disposed) audio.volume=percent/100;
+}
+for (const id of ["trackVolume","liveVolume"]) {
+  $(id).oninput=e=>{ setMusicVolume(e.target.valueAsNumber); save(); };
+}
+$("liveVolume").onchange=focusTyping;
+setMusicVolume(preferences.trackVolume);
 const clockText = seconds => Math.floor(seconds/60) + ":" + String(Math.floor(seconds%60)).padStart(2,"0");
 
 function cancelSearch() {
@@ -36,6 +51,7 @@ function preview(message) {
     (!linkMode || draft.href===openedLink?.href);
   $("searchLyrics").disabled = !ready || !$("title").value.trim();
   $("startSong").disabled = true;
+  setValue("startSong","Играть");
   setValue("syncType", "");
   if (!ready) return;
   const {audio} = draft;
@@ -57,7 +73,8 @@ function preview(message) {
     }
     setValue("syncType", "Слов " + data.words.length + " · " +
       (data.syncSource || (data.timed ? "По меткам" : "Примерный ритм")));
-    if (audio.error || recognizing || request) return;
+    if (audio.error || request) return;
+    if (recognizing) setValue("startSong","Играть без сверки");
     $("startSong").disabled = false;
   } catch {
     setValue("syncType","Сократите текст");
@@ -228,7 +245,7 @@ async function searchLyrics() {
 function releaseAudio(audio) {
   if (audio.external) return audio.dispose();
   audio.pause();
-  audio.onloadedmetadata = audio.onerror = null;
+  audio.onloadedmetadata = audio.ondurationchange = audio.onerror = null;
   URL.revokeObjectURL(audio.src);
   audio.removeAttribute("src");
   audio.load();
@@ -236,12 +253,14 @@ function releaseAudio(audio) {
 
 async function selectTrack(file) {
   if (linkMode) setSource(false);
+  if (!file?.size) return preview("Этот файл пуст. Выберите другой MP3.");
   cancelSearch();
   monitor.pause();
   monitor.removeAttribute("src");
   monitor.load();
   if (draft && draft.audio !== round.song?.audio) releaseAudio(draft.audio);
   const audio = new Audio();
+  audio.volume=preferences.trackVolume/100;
   audio.preload = "metadata";
   const item = draft = {audio,file,ready:false};
   const version = revision;
@@ -252,18 +271,21 @@ async function selectTrack(file) {
   $("title").value = names.join(" - ").slice(0,160);
   editor.value = "";
   preview("Читаем MP3…");
+  const timeout=setTimeout(()=>{if (!item.ready) invalid();},20000);
   function invalid() {
+    clearTimeout(timeout);
     if (draft !== item) return;
     cancelSearch();
     draft.ready = false;
     preview("Не удалось воспроизвести MP3. Выберите другой файл.");
   }
   audio.onerror = invalid;
-  const tags = MP3.read(file).catch(()=>({}));
-  audio.onloadedmetadata = async () => {
+  const tags = Promise.race([MP3.read(file).catch(()=>({})),new Promise(r=>setTimeout(()=>r({}),3000))]);
+  audio.onloadedmetadata = audio.ondurationchange = async () => {
     const meta = await tags;
-    if (draft !== item || audio.error) return;
-    if (!Number.isFinite(audio.duration) || audio.duration <= 0) return invalid();
+    if (draft !== item || audio.error || item.ready) return;
+    if (!Number.isFinite(audio.duration) || audio.duration <= 0) return;
+    clearTimeout(timeout);
     item.ready = true;
     monitor.src = audio.src;
     $("seekTrack").max = audio.duration;
@@ -284,7 +306,8 @@ async function selectTrack(file) {
     if ($("lookup").checked && setup.open) searchLyrics();
     else fallback("Вставьте текст, откройте LRC / TXT или нажмите «Найти текст».");
   };
-  audio.src = URL.createObjectURL(file);
+  audio.src = URL.createObjectURL(file.type==="audio/mpeg"?file:file.slice(0,file.size,"audio/mpeg"));
+  audio.load();
 }
 
 if (window.vocal) {
@@ -436,9 +459,18 @@ if (window.streamView?.searchGenius) {
   });
 }
 
-$("fileMode").onclick = () => setSource(false);
+$("fileMode").onclick = () => linkMode ? setSource(false) : chooseMP3();
 $("urlMode").onclick = () => setSource(true);
 let loadDelay;
+$("trackURL").onpaste=event=>{
+  const text=event.clipboardData?.getData("text/plain") || "";
+  const url=sharedLink(text);
+  if (url!==text && trackLink(url)) {
+    event.preventDefault();
+    $("trackURL").value=url;
+    $("trackURL").dispatchEvent(new Event("input"));
+  }
+};
 $("trackURL").oninput = () => {
   clearTimeout(loadDelay);
   cancelSearch();
@@ -450,7 +482,7 @@ $("trackURL").oninput = () => {
   $("artist").value=$("title").value=editor.value="";
   preview("");
   setValue("linkHelp","Вставьте HTTPS-ссылку на трек или прямую ссылку на MP3.");
-  if (trackLink($("trackURL").value)) loadDelay=setTimeout(loadLink,350);
+  if (trackLink($("trackURL").value)) loadDelay=setTimeout(loadLink,500);
 };
 $("openTrack").onsubmit = event => {
   event.preventDefault();
@@ -489,6 +521,7 @@ function loadLink() {
     }
     if (!placeholder.ready) preview("");
   });
+  placeholder.audio.volume=preferences.trackVolume/100;
   if (["VK Музыка","Яндекс Музыка"].includes(link.service) && window.streamView)
     setValue("linkHelp",link.service+" · Если нужно, запустите трек в плеере ниже. Игра дождётся данных о времени.");
 }
@@ -499,7 +532,19 @@ $("music").onclick = () => {
   if (linkMode && draft && !draft.ready) loadLink();
   $(linkMode?"trackURL":"chooseTrack").focus();
 };
-$("chooseTrack").onclick = () => $("mp3").click();
+async function chooseMP3() {
+  if (!window.streamView?.chooseMP3) return $("mp3").click();
+  const previous=draft;
+  try {
+    const result=await window.streamView.chooseMP3();
+    if (!result || !setup.open || linkMode || previous!==draft) return;
+    if (result.error) return preview(result.error);
+    await selectTrack(new File([result.bytes],result.name,{type:"audio/mpeg"}));
+  } catch {
+    preview("Не удалось открыть окно выбора. Перетащите файл MP3 на кнопку.");
+  }
+}
+$("chooseTrack").onclick = chooseMP3;
 $("chooseTrack").ondragover = event => event.preventDefault();
 $("chooseTrack").ondrop = event => {
   event.preventDefault();
@@ -630,6 +675,7 @@ function playTrack(audio) {
 function startTrack(song) {
   $("lyricCue").hidden=false;
   const {audio,title,rate} = song;
+  audio.volume=preferences.trackVolume/100;
   audio.dock?.(true);
   $("lag").hidden=$("lead").hidden=!audio.external;
   if (audio.external) audio.offset=0;
@@ -642,6 +688,7 @@ function startTrack(song) {
   timer = requestAnimationFrame(tick);
 }
 function stopTrack(audio, next) {
+  clearSongCursor();
   $("lyricCue").hidden=true;
   audio.dock?.(false);
   audio.pause();
@@ -677,6 +724,29 @@ function followSong() {
 }
 $("followSong").onclick=followSong;
 
+let markedWord;
+function clearSongCursor() {
+  markedWord?.classList.remove("songMark");
+  markedWord=null;
+  $("cueWord").classList.remove("songMark");
+}
+function moveSongCursor(cue,now,behind) {
+  const {starts,ends}=round.song;
+  if (!preferences.songCursor || !behind || now<starts[cue]) return clearSongCursor();
+  const offset=cue-Number(words.firstElementChild?.dataset.index);
+  const target=words.children[offset];
+  if (target!==markedWord) {
+    clearSongCursor();
+    markedWord=target;
+    target?.classList.add("songMark");
+  }
+  const progress=Math.min(1,Math.max(0,(now-starts[cue])/(ends[cue]-starts[cue])));
+  const x=(progress*100).toFixed(2)+"%";
+  target?.style.setProperty("--song-x",x);
+  // Keep the guide visible in the cue strip even several lines behind.
+  $("cueWord").classList.add("songMark");
+  $("cueWord").style.setProperty("--song-x",x);
+}
 function updateTrack() {
   const {audio,starts,ends} = round.song;
   const now = round.elapsed();
@@ -690,6 +760,7 @@ function updateTrack() {
     setValue("cueNext",round.words.slice(cue+1,cue+6).join("  "));
   }
   const behind=cue>round.index && cue<round.words.length;
+  moveSongCursor(cue,now,behind);
   if ($("followSong").hidden===behind) $("followSong").hidden=!behind;
   const paused = audio.paused;
   const wait = starts[round.index] - now;

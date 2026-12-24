@@ -62,3 +62,12 @@ test("a truncated, oversized, changed or cancelled download leaves no candidate"
     assert.equal(fs.existsSync(file),false);
   }
 });
+
+test("release notes are optional and limited to short non-empty strings",()=>{
+  const notes=[null," ",{},15,"  Новый шрифт ","a".repeat(300),...Array(20).fill("Song")];
+  const info=readRelease({...manifest,notes},"1.9.0");
+  assert.equal(info.notes.length,8);
+  assert.equal(info.notes[0],"Новый шрифт");
+  assert.equal(info.notes[1].length,240);
+  assert.deepEqual(readRelease({...manifest,notes:{}}, "1.9.0"),manifest);
+});

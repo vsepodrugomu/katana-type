@@ -23,11 +23,11 @@ dialog,#languages {
 }
 #options {
   width:min(660px,95vw); max-height:min(92dvh,840px); padding:24px 28px;
-  background:#101013; border-color:#39393f; font-size:19px;
+  background:#101013; border-color:#39393f; font-size:16px;
   overflow:hidden;
 }
 #options[open] { display:flex; flex-direction:column }
-#options h2 { font-size:26px; margin:0 0 16px; color:#f8f6f7 }
+#options h2 { font-size:24px; margin:0 0 16px; color:#f8f6f7 }
 #options .close { top:16px; right:19px }
 #options .close:hover { color:var(--red) }
 .tabs,.themes { display:grid; grid-template-columns:repeat(4,1fr); gap:8px }
@@ -41,7 +41,7 @@ dialog,#languages {
 .tabs button:not([aria-pressed=true]):is(:hover,:focus-visible) { background:#39393e; color:white }
 #preview {
   background:var(--background); display:flex; flex-direction:column; align-items:center;
-  padding:12px 22px 10px; border:1px solid #39393e; margin:16px 0; flex:none; overflow:hidden;
+  padding:12px 22px 10px; border:1px solid #39393e; border-radius:12px; margin:16px 0; flex:none; overflow:hidden;
 }
 #preview .katana { width:100%; margin:0; height:19px }
 #preview .handle { width:16%; height:9px; border-width:3px }
@@ -66,7 +66,7 @@ dialog,#languages {
   font:inherit; background:#212126; border:1px solid #404047;
   color:#eeeef2; padding:5px 10px; cursor:pointer; outline-offset:2px;
 }
-#panels select { width:52%; font-size:18px }
+#panels select { width:52%; font-size:16px }
 .colorGrid input[type=text] {
   width:82px; padding:4px 3px; cursor:text; font:15px Jet,monospace;
   text-align:center; color:#c8c8d1; background:transparent; border-color:transparent;
@@ -80,7 +80,7 @@ dialog,#languages {
 #panels label:has(input[type=checkbox]) { justify-content:space-between }
 #settings.hasUpdate { position:relative }
 #settings.hasUpdate::after { content:""; position:absolute; right:3px; top:4px; background:var(--red); width:9px; height:9px; box-shadow:0 0 0 2px var(--background) }
-#updater { padding:12px 14px 4px; background:#1b1b20; border-left:3px solid #ff5764 }
+#updater { padding:12px 14px 4px; background:#1b1b20; border-radius:10px }
 .updateRow { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px }
 #updateButton { background:#ff5764; color:#13080a; padding:6px 12px; font-size:17px; clip-path:var(--cut) }
 #updateButton:hover { background:#ff8690 }

@@ -64,6 +64,7 @@ const LinkVoice=(()=>{
       ctx.createMediaStreamSource(stream).connect(reader);
       reader.port.onmessage=e=>timeline.append(e.data);
       audio.pause();
+      audio.analysisMode(true);
       audio.offset=0;
       audio.currentTime=0;
       started=true;
@@ -100,6 +101,7 @@ const LinkVoice=(()=>{
         audio.currentTime=0;
       }
       reader?.port.close();
+      if (started) audio.analysisMode(false);
       stream.getTracks().forEach(track=>track.stop());
       await ctx?.close();
     }
