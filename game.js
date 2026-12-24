@@ -4,7 +4,7 @@ const $ = id => document.getElementById(id);
 const input = $("input");
 const words = $("words");
 const preferences = {
-  ...defaults, seconds: 30, lang: "ru", records: {}, player:"Игрок", boards:{}
+  ...defaults, numbers:false, seconds: 30, lang: "ru", records: {}, player:"Игрок", boards:{}
 };
 try {
   const saved=JSON.parse(localStorage.getItem("katana-type-v1"));
@@ -24,6 +24,7 @@ function play(effect) {
 
 function syncControls() {
   for (const id of ["sounds", "auto", "particles"]) $(id).checked = preferences[id];
+  $("numbers").setAttribute("aria-pressed",preferences.numbers);
   $("audio").setAttribute("aria-pressed", preferences.sounds);
   $("audio").title = preferences.sounds ? "Выключить звуковые эффекты" : "Включить звуковые эффекты";
   $("audio").querySelector("use").setAttribute("href", preferences.sounds ? "#sound" : "#mute");
@@ -40,7 +41,7 @@ function reset(intro = false, song = null) {
   if (round?.song) stopTrack(round.song.audio, song);
   document.querySelectorAll(".strike").forEach(fx => fx.remove());
   round = song ? new Lyrics.SongRound(song) :
-    new Round(preferences.lang, preferences.seconds, intro, preferences.length, preferences.pack);
+    new Round(preferences.lang, preferences.seconds, intro, preferences.length, preferences.pack, preferences.numbers);
   document.body.classList.toggle("inSong", !!song);
   $("transport").hidden = $("nowPlaying").hidden = !song;
   $("roundRank").hidden = !!song;
@@ -53,7 +54,7 @@ function reset(intro = false, song = null) {
   $("notice").textContent = "";
   $("remaining").hidden = true;
   $("durations").hidden = false;
-  $("language").disabled = false;
+  $("numbers").disabled = $("language").disabled = false;
   syncControls();
   words.lang = song ? "und" : preferences.lang;
   words.replaceChildren();
@@ -185,7 +186,7 @@ function finish(wpm, accuracy) {
   $("results").hidden = false;
   $("remaining").hidden = true;
   $("durations").hidden = false;
-  $("language").disabled = false;
+  $("numbers").disabled = $("language").disabled = false;
   $("cutHint").hidden = true;
   if (round.song) stopTrack(round.song.audio);
   saveResult(wpm,accuracy);
@@ -230,7 +231,7 @@ function enter(char) {
     if (preferences.sounds) prepareSound();
     $("remaining").hidden = false;
     $("durations").hidden = true;
-    $("language").disabled = true;
+    $("numbers").disabled = $("language").disabled = true;
     tick();
   }
   if (result) advanceWord(result);
@@ -257,6 +258,12 @@ function restart() {
   input.focus({preventScroll:true});
 }
 $("again").onclick = $("restart").onclick = restart;
+$("numbers").onclick = () => {
+  if (round.song || (round.start!==null && !finished)) return;
+  preferences.numbers=!preferences.numbers;
+  save();
+  reset();
+};
 $("language").onclick = () => setLanguages($("languages").hidden);
 document.addEventListener("click", e => {
   if (!e.target.closest(".language")) setLanguages(false);

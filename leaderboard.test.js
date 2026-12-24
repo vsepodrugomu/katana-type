@@ -78,3 +78,38 @@ test("legacy peaks survive while per-player averages retain rounds beyond the re
   assert.equal(Stats.summary(saved).average,25.5);
   assert.equal(saved.count,50);
 });
+
+test("rolling calendar puts every day in its own Monday-first square, including leap day",()=>{
+  const today=Stats.day(new Date(2024,2,4));
+  const days={[today-365]:55,[today-364]:1,[today-4]:2,[today-2]:4,[today]:7};
+  const items=Stats.calendar(days,today);
+  assert.equal(items.length,365);
+  assert.equal(items[0].date,today-364);
+  assert.equal(items.at(-1).date,today);
+  assert.equal(items.at(-1).week,52);
+  assert.equal(items.at(-1).weekday,0);
+  assert.equal(items.at(-5).weekday,3);
+  assert.deepEqual(items.filter(c=>c.count).map(c=>c.level),[1,2,3,4]);
+  for(let i=0;i<7;i++) {
+    const grid=Stats.calendar(days,today+i);
+    assert.equal(new Set(grid.map(c=>7*c.week+c.weekday)).size,365);
+    assert.equal(grid.at(-1).weekday,i);
+    assert.equal(grid.at(-1).week,52);
+  }
+});
+
+test("number mode keeps a separate record but contributes to the same activity day",()=>{
+  const store={records:{ru30:77},boards:{ru30:[{name:"Игрок",wpm:72}]}};
+  assert.equal(Stats.best(store,"Игрок","ru",30,true),0);
+  store.boards[Stats.boardKey("ru",30,true)]=[{name:"Игрок",wpm:83}];
+  assert.equal(Stats.best(store,"Игрок","ru",30),77);
+  assert.equal(Stats.peak(store,"Игрок"),83);
+  const p=Stats.profile(store,"Игрок");
+  const date=new Date(2025,9,15);
+  Stats.log(p,timed,43,87,false,date);
+  Stats.log(p,{...timed,numbers:true},83,100,true,date);
+  Stats.log(p,{...timed,song:true},21,80,false,date);
+  assert.equal(p.recent.at(-1).numbers,true);
+  assert.equal(Stats.calendar(p.days,Stats.day(date)).at(-1).count,3);
+  assert.equal(Stats.summary(p,Stats.day(date)).average,63);
+});

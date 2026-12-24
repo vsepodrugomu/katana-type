@@ -93,9 +93,28 @@ class TypingRound {
   }
 }
 
+// Insert a number after two to four words, keeping the word filters intact.
+function mixedWords(words,tail=0) {
+  const mixed=[];
+  let untilNumber=Math.max(0,2+Math.floor(Math.random()*3)-tail);
+  for (const word of words) {
+    if (!untilNumber) {
+      const digits=1+Math.floor(Math.random()*4);
+      const min=digits===1 ? 0 : 10**(digits-1);
+      mixed.push(String(min+Math.floor(Math.random()*(10**digits-min))));
+      untilNumber=2+Math.floor(Math.random()*3);
+    }
+    mixed.push(word);
+    untilNumber--;
+  }
+  return mixed;
+}
+
 class Round extends TypingRound {
-  constructor(lang, seconds, intro, length = "all", pack = "full") {
-    super(generateWords(lang, intro, length, pack), seconds * 1000);
+  constructor(lang, seconds, intro, length = "all", pack = "full", numbers = false) {
+    const words=generateWords(lang, intro, length, pack);
+    super(numbers ? mixedWords(words) : words, seconds * 1000);
+    this.numbers=numbers;
     this.lang = lang;
     this.length = length;
     this.pack = pack;
@@ -103,8 +122,14 @@ class Round extends TypingRound {
 
   commit(space) {
     const result = super.commit(space);
-    if (this.words.length - this.index < 80)
-      this.words = this.words.concat(generateWords(this.lang, false, this.length, this.pack));
+    if (this.words.length - this.index < 80) {
+      const words=generateWords(this.lang, false, this.length, this.pack);
+      let tail=0;
+      if (this.numbers) {
+        while (tail<4 && !/^[0-9]/.test(this.words.at(-1-tail))) tail++;
+      }
+      this.words = this.words.concat(this.numbers ? mixedWords(words,tail) : words);
+    }
     return result;
   }
 }

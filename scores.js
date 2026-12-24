@@ -1,9 +1,9 @@
 "use strict";
 
-const scores = { lang:"ru", seconds:30, player:"" };
+const scores = { lang:"ru", seconds:30, numbers:false, player:"" };
 
-function localScores(lang, seconds) {
-  return preferences.boards[lang + seconds] ??= [];
+function localScores(lang, seconds, numbers=false) {
+  return preferences.boards[PlayerStats.boardKey(lang,seconds,numbers)] ??= [];
 }
 
 function saveResult(wpm,accuracy) {
@@ -12,13 +12,13 @@ function saveResult(wpm,accuracy) {
   const seconds=round.duration/1000;
   let record=false;
   if (!round.song) {
-    const rows=localScores(round.lang,seconds);
-    const previous=PlayerStats.best(preferences,name,round.lang,seconds);
+    const rows=localScores(round.lang,seconds,round.numbers);
+    const previous=PlayerStats.best(preferences,name,round.lang,seconds,round.numbers);
     record=wpm>previous;
     if (wpm>0) Leaderboard.record(rows,{name,wpm,accuracy,cuts:round.cuts,time:Date.now()});
     const rank=rows.findIndex(r=>r.name.toLowerCase()===name.toLowerCase())+1;
     $("roundRank").textContent=rank ? "Место "+rank+" в таблице" : "Таблица лидеров";
-    const mode=(round.lang==="ru" ? "Русский" : "English")+" · "+seconds+" с";
+    const mode=(round.lang==="ru" ? "Русский" : "English")+" · "+seconds+" с"+(round.numbers ? " · Цифры" : "");
     setValue("improvement",mode+" · "+(previous ? previous+" → "+wpm+" WPM  (+"+(wpm-previous)+")" : "Первый результат"));
   }
   if (PlayerStats.log(stats,round,wpm,accuracy,record)) save();
@@ -30,12 +30,18 @@ function saveResult(wpm,accuracy) {
   setValue("roundTitle",round.song ? "Песня завершена" : record ? "Новый рекорд!" : "Раунд завершён");
 }
 
+function roundLabel(n) {
+  if (n%100>=11 && n%100<=14) return "раундов";
+  return n%10===1 ? "раунд" : n%10>=2 && n%10<=4 ? "раунда" : "раундов";
+}
+
 function daysLabel(n) {
   if (n%100>=11 && n%100<=14) return "дней";
   return n%10===1 ? "день" : n%10>=2 && n%10<=4 ? "дня" : "дней";
 }
 
 function renderPersonal() {
+  $("personalNumbers").setAttribute("aria-pressed",scores.numbers);
   const table=$("personal");
   table.replaceChildren();
   for (const seconds of [15,30,60]) {
@@ -43,8 +49,8 @@ function renderPersonal() {
     row.insertCell().textContent=seconds+" с";
     for (const lang of ["ru","en"]) {
       const cell=row.insertCell();
-      const best=PlayerStats.best(preferences,scores.player,lang,seconds);
-      const entry=localScores(lang,seconds).find(r=>r.name.toLowerCase()===scores.player.toLowerCase());
+      const best=PlayerStats.best(preferences,scores.player,lang,seconds,scores.numbers);
+      const entry=localScores(lang,seconds,scores.numbers).find(r=>r.name.toLowerCase()===scores.player.toLowerCase());
       cell.textContent=best || "—";
       if (entry?.time && entry.wpm===best)
         cell.title=new Date(entry.time).toLocaleString("ru")+" · "+entry.accuracy+"%";
@@ -52,31 +58,70 @@ function renderPersonal() {
   }
 }
 
+function showLatestDay() {
+  requestAnimationFrame(()=>{
+    const view=$("yearScroll");
+    view.scrollLeft=view.scrollWidth;
+  });
+}
+
 function renderCalendar(stats,summary,today) {
-  const grid=$("days");
+  const grid=$("days"), months=$("months");
+  const year=PlayerStats.calendar(stats.days,today);
+  const active=year.filter(d=>d.count>0).length;
+  setValue("yearSummary",active+" из 365 дней · Лучшая серия "+summary.longest+" "+daysLabel(summary.longest));
   grid.replaceChildren();
-  const offset=(new Date(today*86400000).getUTCDay()+6)%7;
-  const first=today-offset-15*7;
-  const note="Активных дней "+summary.active+"  ·  Лучшая серия "+summary.longest;
-  const date=new Intl.DateTimeFormat("ru",{day:"numeric",month:"long",timeZone:"UTC"});
-  for (let d=first;d<=today;d++) {
-    const count=stats.days[d] || 0;
-    const cell=document.createElement("span");
-    cell.dataset.level=count>=6 ? 4 : count>=3 ? 3 : count>0 ? count : 0;
-    if (d===today) cell.className="today";
-    cell.title=date.format(d*86400000)+" · Завершено "+count;
-    cell.onpointerenter=()=>setValue("dayDetail",cell.title);
-    grid.append(cell);
+  months.replaceChildren();
+  const full=new Intl.DateTimeFormat("ru",{day:"numeric",month:"long",year:"numeric",timeZone:"UTC"});
+  const names=["Янв","Фев","Мар","Апр","Май","Июн","Июл","Авг","Сен","Окт","Ноя","Дек"];
+  const cells=document.createDocumentFragment();
+  for (const {date,count,week,weekday,level} of year) {
+    const d=new Date(date*86400000);
+    if (d.getUTCDate()===1 && week<=51) {
+      const month=document.createElement("span");
+      month.style.gridColumn=(week+1)+" / span 2";
+      month.textContent=names[d.getUTCMonth()];
+      months.append(month);
+    }
+    const cell=document.createElement("button");
+    cell.type="button";
+    cell.dataset.level=level;
+    cell.style.gridArea=(weekday+1)+" / "+(week+1);
+    cell.tabIndex=date===today ? 0 : -1;
+    if (date===today) cell.setAttribute("aria-current","date");
+    cell.setAttribute("aria-label",(date===today ? "Сегодня, " : "")+full.format(d)+" · "+count+" "+roundLabel(count));
+    cells.append(cell);
   }
-  grid.onpointerleave=()=>setValue("dayDetail",note);
-  setValue("dayDetail",note);
+  grid.append(cells);
+  let selected=grid.lastElementChild;
+  const describe=cell=>setValue("dayDetail",cell.getAttribute("aria-label"));
+  function select(cell) {
+    selected.tabIndex=-1;
+    selected.removeAttribute("data-selected");
+    selected=cell;
+    selected.tabIndex=0;
+    selected.dataset.selected="";
+    describe(cell);
+  }
+  grid.onpointerover=e=>{if (e.target.tagName==="BUTTON") describe(e.target);};
+  grid.onpointerleave=()=>describe(selected);
+  grid.onfocusin=grid.onclick=e=>{if (e.target.tagName==="BUTTON") select(e.target);};
+  grid.onkeydown=e=>{
+    const i=Array.prototype.indexOf.call(grid.children,e.target);
+    const next={ArrowLeft:i-7,ArrowRight:i+7,ArrowDown:i+1,ArrowUp:i-1,Home:0,End:364}[e.key];
+    if (!Number.isInteger(next)) return;
+    e.preventDefault();
+    grid.children[Math.max(0,Math.min(364,next))].focus();
+  };
+  select(selected);
+  showLatestDay();
 }
 
 function renderTrend(recent) {
   const chart=$("trend");
   chart.replaceChildren();
   const n=recent.length;
-  setValue("plotLabel",n ? "WPM · "+n+" "+(n%10===1 && n!==11?"раунд":n%10>=2 && n%10<=4 && (n<10 || n>20)?"раунда":"раундов") : "WPM");
+  setValue("plotLabel",n ? "WPM · "+n+" "+roundLabel(n) : "WPM");
   setValue("trendDetail","");
   if (!n) {
     chart.textContent="Завершите раунд на время, чтобы увидеть график.";
@@ -117,7 +162,7 @@ function renderTrend(recent) {
 }
 
 const shortDate=time=>new Date(time).toLocaleDateString("ru",{day:"2-digit",month:"2-digit"});
-const modeLabel=r=>r.lang.toUpperCase()+" · "+r.seconds+" с";
+const modeLabel=r=>r.lang.toUpperCase()+(r.numbers ? " + 123" : "")+" · "+r.seconds+" с";
 
 function renderProfile() {
   const name=scores.player;
@@ -169,7 +214,8 @@ function updateBoard() {
   $("boardLanguage").value = lang;
   for (const btn of $("boardTime").children)
     btn.setAttribute("aria-pressed", Number(btn.textContent) === seconds);
-  renderBoard(localScores(lang,seconds));
+  $("boardNumbers").setAttribute("aria-pressed",scores.numbers);
+  renderBoard(localScores(lang,seconds,scores.numbers));
 }
 
 function scoreTab(profile) {
@@ -178,6 +224,7 @@ function scoreTab(profile) {
   $("showProfile").setAttribute("aria-pressed",profile);
   $("showBoard").setAttribute("aria-pressed",!profile);
   $("scores").scrollTop=0;
+  if (profile) showLatestDay();
 }
 
 function editPlayer(open) {
@@ -192,6 +239,7 @@ function openScores(profile,player=preferences.player) {
   scores.player=player;
   scores.lang=preferences.lang;
   scores.seconds=preferences.seconds;
+  scores.numbers=preferences.numbers;
   editPlayer(false);
   renderProfile();
   updateBoard();
@@ -221,6 +269,11 @@ $("playerForm").onsubmit = event => {
   $("playerNote").textContent = round.start === null || finished ? "Выбран игрок " + name : "Новый ник действует со следующего раунда.";
   save();
   renderProfile();
+  updateBoard();
+};
+for (const id of ["personalNumbers","boardNumbers"]) $(id).onclick=()=>{
+  scores.numbers=!scores.numbers;
+  renderPersonal();
   updateBoard();
 };
 for (const btn of $("boardTime").children) btn.onclick = () => {

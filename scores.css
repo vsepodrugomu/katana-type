@@ -1,7 +1,7 @@
 #profile { width:auto; gap:8px; min-width:32px }
 #player { max-width:16vw; font-size:18px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
 #scores {
-  width:min(820px,95vw); max-height:92dvh; padding:24px 28px;
+  width:min(878px,95vw); max-height:92dvh; padding:24px 28px;
   background:#101013; border-color:#39393f; font-size:16px; scrollbar-color:#505060 #17171b;
 }
 #scoreTitle { display:flex; gap:12px; align-items:center; font-size:26px; color:#f5f4f3; margin:0 40px 12px 0 }
@@ -58,23 +58,36 @@
 .metrics strong { display:flex; align-items:center; gap:6px; color:#f5f4f3; font:600 32px/1.35 var(--ui); font-variant-numeric:tabular-nums }
 .metrics strong svg { width:27px; height:27px; color:#ff6e62; fill:#ff57642b }
 .metrics b { font-weight:inherit }
-.activityPanels,.profileTables { display:grid; grid-template-columns:1fr 1fr; gap:16px }
-.activityPanels section { background:#1b1b20; border-radius:12px; padding:14px 16px; min-width:0 }
+.profileTables { margin-top:16px }
+.activityPanels { display:grid; grid-template-columns:1fr 1fr; gap:16px }
+.activityPanels section,#activity { background:#1b1b20; border-radius:12px; padding:14px 16px; min-width:0 }
 #profilePanel h3 { margin:0 0 10px; display:flex; align-items:baseline; justify-content:space-between; font-size:16px; font-weight:600 }
 #profilePanel small { color:#adadb8; font-weight:400; font-size:13px }
-#days,.dayLabels { display:grid; grid-template-rows:repeat(7,1fr); gap:4px; grid-auto-flow:column }
-.calendar { display:flex; gap:9px; height:114px }
-.dayLabels { font-size:11px; color:#aeaeb9; line-height:1 }
+#activity { --size:11px; --gap:3px; --empty:#323239 }
+.calendar { display:flex; gap:8px; align-items:flex-start }
+#yearScroll { min-width:0; flex:1; overflow-x:auto; padding:0 3px 4px; scrollbar-width:thin }
+#months,#days { display:grid; grid-template-columns:repeat(53,var(--size)); gap:var(--gap); justify-content:space-between; min-width:max-content }
+#months { height:21px; color:#b5b5bf; font-size:11px }
+#days,.dayLabels { display:grid; grid-template-rows:repeat(7,var(--size)); row-gap:var(--gap) }
+.dayLabels { margin-top:21px; font-size:11px; color:#aeaeb9; line-height:1 }
 .dayLabels span:nth-child(2) { grid-row:3 }
 .dayLabels span:nth-child(3) { grid-row:5 }
 .dayLabels span:nth-child(4) { grid-row:7 }
-#days { flex:1; grid-template-columns:repeat(16,1fr) }
-#days span { border-radius:3px; background:#323239 }
-#days [data-level="1"] { background:#883445 }
-#days [data-level="2"] { background:#b54155 }
-#days [data-level="3"] { background:#ee5061 }
-#days [data-level="4"] { background:#ff9092 }
-#days .today,#days span:hover { outline:1.5px solid #ffe2e2; outline-offset:1px }
+#activity [data-level] { width:var(--size); height:var(--size); border-radius:2px; background:var(--empty) }
+#activity [data-level="1"] { background:#853445 }
+#activity [data-level="2"] { background:#b64356 }
+#activity [data-level="3"] { background:#ee5061 }
+#activity [data-level="4"] { background:#ff929a }
+#days [aria-current] { outline:1px solid #ff7884; outline-offset:1px }
+#days button:is([data-selected],:hover,:focus-visible) { outline:1.5px solid white; outline-offset:1px }
+.calendarFoot,#levels { display:flex; align-items:center; gap:5px }
+.calendarFoot { flex-wrap:wrap; justify-content:space-between; margin-top:6px }
+#levels { font-size:12px; color:#b7b7bf }
+#activity #dayDetail { margin:0 }
+#profilePanel .numberFilter { font-size:13px; font-weight:400; padding:3px 7px }
+.profileTables table { table-layout:fixed }
+.profileTables th:nth-child(2) { width:34% }
+#scores .boardFilter { gap:14px }
 #trend { display:grid; place-items:center; color:#b7b7c1; text-align:center; font-size:15px; height:114px }
 #trend svg { width:100%; height:100%; fill:#b0b0bb; font-size:12px; font-variant-numeric:tabular-nums }
 #dayDetail,#trendDetail { min-height:20px; color:#bcbcc5; margin-top:10px; font-size:13px; font-variant-numeric:tabular-nums }
@@ -103,11 +116,11 @@
   .metrics > div { padding-left:12px }
   .metrics strong { font-size:26px }
   .activityPanels section { padding:12px }
-  #days { gap:3px }
+  #activity { --size:10px; --gap:2px; padding:12px }
   #profilePanel :is(td,th) { font-size:13px }
 }
 @media (max-width:610px) {
-  .activityPanels,.profileTables { grid-template-columns:1fr }
+  .activityPanels { grid-template-columns:1fr }
   .metrics { grid-template-columns:1fr 1fr; gap:10px 0 }
   .metrics > div:nth-child(3) { padding:0; border:0 }
   #scoreTitle { font-size:18px; gap:6px; margin-right:28px }
@@ -117,4 +130,11 @@
 @media (max-width:380px) {
   #profile,#records,#music,nav button { width:29px; min-width:0 }
   #scoreTitle #avatar { display:none }
+}
+
+@media (max-width:510px) {
+  #activity h3 { flex-direction:column; gap:3px }
+  #scores .boardFilter { gap:8px }
+  #scores .numberFilter { font-size:13px }
+  #scores .boardFilter select { font-size:14px }
 }

@@ -13,8 +13,10 @@ const PlayerStats = (() => {
     };
   }
 
-  function best(store,name,lang,seconds) {
-    const key = lang + seconds;
+  const boardKey=(lang,seconds,numbers=false)=>lang+seconds+(numbers ? "-numbers" : "");
+
+  function best(store,name,lang,seconds,numbers=false) {
+    const key = boardKey(lang,seconds,numbers);
     const player = name.toLowerCase();
     const row = store.boards[key]?.find(r=>r.name.toLowerCase()===player);
     const legacy = player==="игрок" ? store.records[key] || 0 : 0;
@@ -22,7 +24,12 @@ const PlayerStats = (() => {
   }
 
   function peak(store,name) {
-    return Math.max(...["ru","en"].flatMap(lang=>[15,30,60].map(sec=>best(store,name,lang,sec))));
+    let high=0;
+    for (const lang of ["ru","en"]) {
+      for (const sec of [15,30,60])
+        high=Math.max(high,best(store,name,lang,sec),best(store,name,lang,sec,true));
+    }
+    return high;
   }
 
   function log(p,round,wpm,accuracy,isRecord,date = new Date()) {
@@ -39,7 +46,7 @@ const PlayerStats = (() => {
     p.accuracy += accuracy;
     p.cuts += round.cuts;
     p.seconds += seconds;
-    p.recent.push({time:date.getTime(),lang:round.lang,seconds,wpm,accuracy,record:isRecord});
+    p.recent.push({time:date.getTime(),lang:round.lang,numbers:!!round.numbers,seconds,wpm,accuracy,record:isRecord});
     if (p.recent.length>30) p.recent.shift();
     return true;
   }
@@ -58,6 +65,17 @@ const PlayerStats = (() => {
       accuracy:p.count ? Math.round(p.accuracy/p.count*10)/10 : null
     };
   }
-  return {day,profile,best,peak,log,summary};
+  // A Monday-first year view, with one column per calendar week.
+  function calendar(days,today=day()) {
+    const first=today-364;
+    const offset=(new Date(first*86400000).getUTCDay()+6)%7;
+    return Array.from({length:365},(_,i)=>{
+      const date=first+i, count=days[date] || 0;
+      const level=count>=7 ? 4 : count>=4 ? 3 : count>=2 ? 2 : count;
+      return {date,count,level,week:Math.floor((i+offset)/7),weekday:(i+offset)%7};
+    });
+  }
+
+  return {day,profile,boardKey,best,peak,log,summary,calendar};
 })();
 if (typeof module!=="undefined") module.exports = PlayerStats;

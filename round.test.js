@@ -94,3 +94,44 @@ test("Auto-cut advances on the final letter even after a full dictionary", () =>
   assert.equal(round.cuts, 500);
   assert.equal(round.stats(60000).accuracy, 100);
 });
+
+for (const lang of ["ru","en"]) {
+  test(lang+" mixed rounds keep 2–4 words between numbers, including after a refill",()=>{
+    for (const [seconds,filter] of [[15,"short"],[30,"medium"],[60,"long"]]) {
+      const round=new Round(lang,seconds,false,filter,"basic",true);
+      const original=round.words.length;
+      let gap=0, numbers=0;
+      for(let i=0;i<original+20;i++) {
+        const word=round.target;
+        if (/^(0|[1-9][0-9]{0,3})$/.test(word)) {
+          assert.ok(gap>=2 && gap<=4);
+          gap=0;
+          numbers++;
+        } else {
+          assert.match(word,lang==="ru" ? /^[а-яё]+$/ : /^[a-z]+$/);
+          assert.ok(filter==="long" ? word.length>=7 : filter==="short" ? word.length<=4 : [5,6].includes(word.length));
+          gap++;
+        }
+        for(const c of word) round.type(c,i,true);
+      }
+      assert.ok(numbers>0);
+      assert.equal(round.cuts,original+20);
+      assert.equal(round.stats(10000).accuracy,100);
+    }
+  });
+}
+
+test("only exact numbers earn credit, on space or at the deadline",()=>{
+  const round=new Round("en",15,false,"all","basic",true);
+  round.index=round.words.findIndex(w=>/^[0-9]/.test(w));
+  const digits=round.target;
+  for (const c of digits+"0 ") round.type(c,0);
+  assert.equal(round.credit,0);
+  assert.equal(round.cuts,0);
+  assert.ok(round.misses>0);
+  round.index--;
+  for (const c of digits) round.type(c,100);
+  assert.equal(round.stats(15000).wpm,Math.round(digits.length*.8));
+  assert.equal(round.type(" ",500),"cut");
+  assert.equal(round.credit,digits.length+1);
+});

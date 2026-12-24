@@ -87,6 +87,7 @@
           <button lang="en">English</button>
         </div>
       </div>
+      <button id="numbers" aria-pressed="false" aria-label="Цифры между словами" title="Добавить числа между словами"><b>123</b><span>Цифры</span></button>
       <div class="stats">
         <div title="Скорость в словах в минуту"><svg><use href="#bolt"/></svg><span id="speed">0</span> WPM</div>
         <div title="Точность"><svg><use href="#target"/></svg><span id="accuracy">100%</span></div>
@@ -326,35 +327,44 @@
         <div><span>Пиковый WPM</span><strong id="peakWpm"></strong></div>
         <div><span>Точность</span><strong id="meanAccuracy"></strong></div>
       </div>
-      <div class="activityPanels">
-        <section>
-          <h3>Активность <small>16 недель</small></h3>
-          <div class="calendar">
-            <div class="dayLabels"><span>Пн</span><span>Ср</span><span>Пт</span><span>Вс</span></div>
-            <div id="days" aria-label="Завершённые раунды по дням"></div>
+      <section id="activity">
+        <h3>Активность <small id="yearSummary"></small></h3>
+        <div class="calendar">
+          <div class="dayLabels" aria-hidden="true"><span>Пн</span><span>Ср</span><span>Пт</span><span>Вс</span></div>
+          <div id="yearScroll">
+            <div id="months" aria-hidden="true"></div>
+            <div id="days" role="group" aria-label="Завершённые раунды за 365 дней. Выберите день стрелками"></div>
           </div>
-          <div id="dayDetail"></div>
-        </section>
+        </div>
+        <div class="calendarFoot">
+          <div id="dayDetail" role="status"></div>
+          <div id="levels" aria-label="Число раундов за день">Меньше
+            <i data-level="0" title="0"></i><i data-level="1" title="1"></i><i data-level="2" title="2–3"></i><i data-level="3" title="4–6"></i><i data-level="4" title="7 и больше"></i> Больше
+          </div>
+        </div>
+      </section>
+      <div id="totals"></div>
+      <div class="activityPanels">
         <section>
           <h3>Скорость <small id="plotLabel"></small></h3>
           <div id="trend"></div>
           <div id="trendDetail"></div>
         </section>
-      </div>
-      <div id="totals"></div>
-      <div class="profileTables">
-        <section><h3>Личные рекорды <small>WPM</small></h3>
+        <section><h3>Рекорды WPM <button class="numberFilter" id="personalNumbers" aria-pressed="false">123 Цифры</button></h3>
           <table><thead><tr><th>Время</th><th>Русский</th><th>English</th></tr></thead><tbody id="personal"></tbody></table>
         </section>
+      </div>
+      <div class="profileTables">
         <section><h3>Последние раунды</h3>
           <table><thead><tr><th>Дата</th><th>Режим</th><th>WPM</th><th>Точность</th></tr></thead><tbody id="recent"></tbody></table>
         </section>
       </div>
-      <p class="profileNote">Скорость и точность учитывают раунды на время. Песни тоже продлевают серию дней.</p>
+      <p class="profileNote">Средние показатели объединяют оба режима на время. В календаре учитываются и песни.</p>
     </section>
     <section id="boardPanel" hidden>
     <div class="boardFilter">
       <select id="boardLanguage" aria-label="Язык таблицы"><option value="ru">Русский</option><option value="en">English</option></select>
+      <button class="numberFilter" id="boardNumbers" aria-pressed="false">123 Цифры</button>
       <div id="boardTime"><button>15</button><button>30</button><button>60</button></div>
     </div>
     <table aria-label="Лучшие результаты"><thead><tr><th>№</th><th>Игрок</th><th>WPM</th><th>Точность</th><th>Слова</th></tr></thead><tbody id="ranking"></tbody></table>

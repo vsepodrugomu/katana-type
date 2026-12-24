@@ -116,6 +116,8 @@ async function start() {
           $("dayCount").textContent!=="1" || $("averageWpm").textContent!=="2" ||
           $("peakWpm").textContent!=="2" || !$("trend").querySelector("circle"))
         throw Error("Profile after first game");
+      if ($("days").children.length!==365 || $("days").lastElementChild.dataset.level!=="1")
+        throw Error("Calendar activity");
       $("editPlayer").click();
       $("nickname").value = "Ронин";
       $("playerForm").requestSubmit();
@@ -125,6 +127,24 @@ async function start() {
       const scoresClosed = closed($("scores"));
       $("scores").close();
       await scoresClosed;
+      $("numbers").click();
+      if (!round.numbers || !preferences.numbers) throw Error("Numbers toggle");
+      const first=round.words.findIndex(w=>/^[0-9]/.test(w));
+      if (first<2 || first>4) throw Error("Numbers distribution");
+      for (const text of round.words.slice(0,first+1)) {
+        for (const c of text+" ") enter(c);
+      }
+      if (round.cuts!==first+1 || !$("numbers").disabled) throw Error("Numbers input");
+      round.start-=round.duration;
+      refresh();
+      $("roundRank").click();
+      if ($("ranking").rows[0].cells[1].textContent!=="Ронин") throw Error("Numbers leaderboard");
+      $("boardNumbers").click();
+      if ($("ranking").rows[0].cells[1].textContent!=="Игрок") throw Error("Classic leaderboard");
+      const boardClosed=closed($("scores"));
+      $("scores").close();
+      await boardClosed;
+      $("numbers").click();
       $("music").click();
       $("lookup").checked = false;
       $("urlMode").click();
