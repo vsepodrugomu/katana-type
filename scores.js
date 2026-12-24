@@ -2,6 +2,18 @@
 
 const scores = { lang:"ru", seconds:30, numbers:false, player:"" };
 
+const playerLabel=name=>PlayerStats.nickname(preferences,name);
+function updatePlayerLabel() {
+  const name=playerLabel(preferences.player);
+  $("player").textContent=name;
+  $("profile").title="Профиль · "+name+" · Изменить ник";
+  $("profile").ariaLabel="Профиль "+name;
+  if (finished && round) {
+    const text=$("roundStats").textContent;
+    $("roundStats").textContent=playerLabel(round.player)+text.slice(text.indexOf(" · "));
+  }
+}
+
 function localScores(lang, seconds, numbers=false) {
   return preferences.boards[PlayerStats.boardKey(lang,seconds,numbers)] ??= [];
 }
@@ -26,7 +38,7 @@ function saveResult(wpm,accuracy) {
     window.playerCloud?.changed(name);
   }
   const {streak}=PlayerStats.summary(stats);
-  setValue("roundStats",name+" · "+(streak ? streak+" "+daysLabel(streak)+" подряд" : "Профиль"));
+  setValue("roundStats",playerLabel(name)+" · "+(streak ? streak+" "+daysLabel(streak)+" подряд" : "Профиль"));
   $("recordCup").toggleAttribute("hidden",!record);
   $("improvement").hidden=!record;
   $("results").classList.toggle("newBest",record);
@@ -172,7 +184,7 @@ function renderProfile() {
   const p=PlayerStats.profile(preferences,name);
   const today=PlayerStats.day();
   const summary=PlayerStats.summary(p,today);
-  setValue("profileNameText",name);
+  setValue("profileNameText",playerLabel(name));
   setValue("dayCount",summary.streak);
   setValue("averageWpm",summary.average?.toLocaleString("ru") ?? "—");
   setValue("peakWpm",PlayerStats.peak(preferences,name) || "—");
@@ -205,7 +217,7 @@ function renderBoard(rows, message = "") {
   for (const [index,row] of rows.slice(0,10).entries()) {
     const tr = body.insertRow();
     if (row.name.toLowerCase() === scores.player.toLowerCase()) tr.className = "mine";
-    for (const value of [index+1,row.name,row.wpm,row.accuracy+"%",row.cuts]) {
+    for (const value of [index+1,playerLabel(row.name),row.wpm,row.accuracy+"%",row.cuts]) {
       tr.insertCell().textContent = value;
     }
   }
@@ -233,11 +245,15 @@ function scoreTab(profile) {
   if (profile) showLatestDay();
 }
 
-function editPlayer(open) {
-  $("editPlayer").setAttribute("aria-expanded",open);
+function editPlayer(open,rename=false) {
+  $("editPlayer").setAttribute("aria-expanded",open && !rename);
+  $("changeNick").setAttribute("aria-expanded",open && rename);
   $("playerForm").hidden=!open;
-  $("nickname").value=scores.player;
-  setValue("playerNote","");
+  $("nickname").value=rename ? playerLabel(scores.player) : "";
+  $("nickLabel").textContent=rename ? "Новый ник" : "Игрок";
+  $("saveNick").textContent=rename ? "Сохранить" : "Выбрать";
+  setValue("playerNote",!open ? "" : rename ? "Рекорды и календарь останутся с вами." :
+    "Введите ник другого игрока. Для нового ника создастся отдельный профиль.");
   if (open) $("nickname").select();
 }
 
@@ -253,8 +269,9 @@ function openScores(profile,player=preferences.player) {
   showDialog("scores");
 }
 
-$("player").textContent=preferences.player;
-$("editPlayer").onclick=()=>editPlayer($("playerForm").hidden);
+updatePlayerLabel();
+$("changeNick").onclick=()=>editPlayer($("changeNick").getAttribute("aria-expanded")!=="true",true);
+$("editPlayer").onclick=()=>editPlayer($("editPlayer").getAttribute("aria-expanded")!=="true");
 $("showProfile").onclick=()=>scoreTab(true);
 $("showBoard").onclick=()=>scoreTab(false);
 $("profile").onclick=()=>openScores(true);
@@ -263,16 +280,33 @@ $("records").onclick=()=>openScores(false);
 $("roundRank").onclick=()=>openScores(false,round.player);
 $("playerForm").onsubmit = event => {
   event.preventDefault();
-  const name = Leaderboard.nameOf($("nickname").value);
+  let name = Leaderboard.nameOf($("nickname").value);
   if (!name) {
     $("playerNote").textContent = "От 1 до 16 символов. Начните с буквы или цифры. Допустимы пробел, дефис и _.";
     return;
   }
+  const existing=PlayerStats.findPlayer(preferences,name);
+  if ($("changeNick").getAttribute("aria-expanded")==="true") {
+    if (existing && existing.toLowerCase()!==scores.player.toLowerCase()) {
+      setValue("playerNote","Этот ник уже занят другим игроком на этом устройстве.");
+      return;
+    }
+    (preferences.nicknames ??= {})[PlayerStats.keyOf(scores.player)]=name;
+    editPlayer(false);
+    updatePlayerLabel();
+    save();
+    renderProfile();
+    updateBoard();
+    window.playerCloud?.changed(scores.player);
+    setValue("playerNote","Ник сохранён");
+    return;
+  }
+  name=existing || name;
   preferences.player = scores.player = name;
   if (round.start === null) round.player = name;
-  $("nickname").value = $("player").textContent = name;
+  updatePlayerLabel();
   editPlayer(false);
-  $("playerNote").textContent = round.start === null || finished ? "Выбран игрок " + name : "Новый ник действует со следующего раунда.";
+  $("playerNote").textContent = round.start === null || finished ? "Выбран игрок " + playerLabel(name) : "Смена игрока действует со следующего раунда.";
   save();
   renderProfile();
   updateBoard();

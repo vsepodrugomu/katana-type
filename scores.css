@@ -66,8 +66,8 @@
 
 #profileNameText { overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
 #scoreTitle #avatar { height:25px; width:25px }
-#editPlayer { color:#bdbdc6; font-size:14px; padding:5px 10px; white-space:nowrap; background:#24242b }
-#editPlayer:hover,.scoreTabs button:hover { color:white }
+#changeNick,#editPlayer { color:#bdbdc6; font-size:14px; padding:5px 10px; white-space:nowrap; background:#24242b }
+#changeNick:hover,#editPlayer:hover,.scoreTabs button:hover { color:white }
 .scoreTabs,.resultLinks { display:flex; gap:22px; align-items:center }
 .scoreTabs { border-bottom:1px solid #303036; margin:4px 0 16px }
 .scoreTabs button { padding:8px 0 10px; color:#aaaab5; border-radius:0; border-bottom:2px solid transparent }
@@ -144,7 +144,7 @@
   .metrics { grid-template-columns:1fr 1fr; gap:10px 0 }
   .metrics > div:nth-child(3) { padding:0; border:0 }
   #scoreTitle { font-size:18px; gap:6px; margin-right:28px }
-  #editPlayer { font-size:12px; padding-inline:6px }
+  #changeNick,#editPlayer { font-size:12px; padding-inline:6px }
   #scoreTitle #avatar { width:26px; height:26px; padding:3px }
 }
 @media (max-width:380px) {
@@ -157,4 +157,11 @@
   #scores .boardFilter { gap:8px }
   #scores .numberFilter { font-size:13px }
   #scores .boardFilter select { font-size:14px }
+}
+
+#changeNick { color:#ff9ba2 }
+#scoreTitle button[aria-expanded=true] { background:#41212a; color:white }
+@media (max-width:620px) {
+  #scoreTitle { flex-wrap:wrap }
+  #profileNameText { flex:1 0 78% }
 }

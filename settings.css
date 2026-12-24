@@ -12,7 +12,6 @@
 [data-cursor=none] .caret { visibility:hidden }
 .light { --paper:#16161a; --muted:#4b4b55 }
 .light :is(.hud,.language,#durations button:not([aria-pressed=true]),nav button:not(:hover)) { color:#454551 }
-.light .blade { background:#0002 }
 .light #durations button:not([aria-pressed=true]):hover { background:#0001 }
 .light kbd { color:#35353a; background:#fff6; border-color:#999; box-shadow:0 2px #999 }
 main .primary { color:var(--on-accent) }
@@ -35,7 +34,7 @@ dialog,#languages {
 #atmosphere,#visualPreview { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; image-rendering:pixelated }
 #atmosphere { position:fixed }
 #preview { position:relative }
-#preview .katana,#sample { position:relative }
+#sample { position:relative }
 .tabs button { color:#bfbfc8; padding:7px 0; border-radius:0; border-bottom:2px solid #303036 }
 .tabs button[aria-pressed=true] { color:#ff828c; border-color:var(--red); font-weight:600 }
 .tabs button:not([aria-pressed=true]):is(:hover,:focus-visible) { background:#39393e; color:white }
@@ -43,12 +42,7 @@ dialog,#languages {
   background:var(--background); display:flex; flex-direction:column; align-items:center;
   padding:12px 22px 10px; border:1px solid #39393e; border-radius:12px; margin:16px 0; flex:none; overflow:hidden;
 }
-#preview .katana { width:100%; margin:0; height:24px }
-#preview .handle { width:16%; height:13px }
-#preview .blade { height:16px }
-#preview .guard { width:5px }
 #sample { flex-wrap:nowrap; margin-top:5px; font-size:min(calc(29px * var(--size)), 6vw); line-height:1.75 }
-#sampleWord .typed:nth-child(2),#sampleWord .typed:nth-child(2)::after { animation-delay:160ms }
 #panels { overflow:auto; min-height:0; height:310px; scrollbar-color:#55555d #202024; padding:2px }
 .themes button {
   position:relative; height:37px; border:2px solid #38383d; font-size:17px;

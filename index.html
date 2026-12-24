@@ -22,6 +22,7 @@
   <script defer src="vocal-filter.js"></script>
   <script defer src="leaderboard.js"></script>
   <script defer src="profile.js"></script>
+  <script defer src="arsenal.js"></script>
   <script defer src="effects.js"></script>
   <script defer src="visuals.js"></script>
   <script defer src="settings.js"></script>
@@ -34,6 +35,7 @@
   <script defer src="cloud.js"></script>
   <link rel="stylesheet" href="scores.css">
   <link rel="stylesheet" href="music.css">
+  <link rel="stylesheet" href="motion.css">
 </head>
 <body>
   <canvas id="atmosphere" aria-hidden="true"></canvas>
@@ -101,9 +103,10 @@
         <div title="Точность"><svg><use href="#target"/></svg><span id="accuracy">100%</span></div>
       </div>
     </section>
-    <div class="katana" aria-hidden="true">
-      <div class="handle"></div><div class="guard"></div>
-      <div class="blade"><div id="progress"></div></div>
+    <div class="katana timerStrip" id="weaponBar">
+      <div id="timerWeapon" class="timerIcon" aria-hidden="true"></div>
+      <div class="timeScale" aria-hidden="true"><div class="weaponTime"></div><div class="timeMarks"></div></div>
+      <span role="timer" aria-label="Оставшееся время" id="timeLabel"></span>
     </div>
     <div id="timelineRow" hidden>
       <div class="timeline">
@@ -143,7 +146,7 @@
     </div>
     <div id="playerDock"></div>
     <footer>
-      <div id="cutHint"><kbd>Пробел</kbd> удар катаной</div>
+      <div id="cutHint"><kbd>Пробел</kbd> <span id="hitHint">удар катаной</span></div>
       <button id="restart" title="Начать заново"><kbd>Tab</kbd> заново</button>
     </footer>
   </main>
@@ -256,17 +259,25 @@
     <h2 id="optionsTitle">Настройки</h2>
     <div class="tabs" id="tabs">
       <button data-panel="colors">Цвета</button><button data-panel="textPanel">Текст</button>
-      <button data-panel="sword">Катана</button><button data-panel="play">Игра</button>
+      <button data-panel="sword">Оружие</button><button data-panel="play">Игра</button>
       <button data-panel="visualPanel">Эффекты</button>
       <button data-panel="profiles">Мои</button>
     </div>
     <div id="preview">
       <canvas id="visualPreview" aria-hidden="true"></canvas>
-      <div class="katana"><div class="handle"></div><div class="guard"></div><div class="blade"><div class="steel"></div></div></div>
+      <div id="timerPreview" class="timerStrip" aria-hidden="true">
+        <div id="weaponPreview" class="timerIcon"></div>
+        <div class="timeScale"><div class="weaponTime"></div><div class="timeMarks"></div></div>
+        <span id="demoTime"></span>
+      </div>
+      <button id="demo" type="button" aria-label="Повторить анимацию" title="Повторить анимацию"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg></button>
       <div id="sample"><span class="active word" id="sampleWord"></span><span class="word" id="sampleNext"></span></div>
     </div>
     <div id="panels">
       <section id="visualPanel" hidden>
+        <label>Анимации меню<select id="uiMotion">
+          <option value="soft">Плавные</option><option value="quick">Быстрые</option><option value="off">Выкл.</option>
+        </select></label>
         <label>Курсор песни при отставании<input type="checkbox" id="songCursor"></label>
         <label>Под бит песни<select id="rhythm">
           <option value="off">Без эффектов</option><option value="sparks">Искры</option>
@@ -285,23 +296,47 @@
         <p id="contrast" hidden>Текст сливается с фоном. Выберите более контрастный цвет.</p>
       </section>
       <section id="textPanel" hidden>
-        <label>Шрифт<select id="typeface">
+        <label>Шрифт текста<select id="typeface">
           <option value="Dot">DotGothic16</option><option value="Pixel">Pixelify Sans</option>
           <option value="Press">Press Start 2P</option><option value="Jet">JetBrains Mono</option>
           <option value="Plex">IBM Plex Sans</option><option value="Book">PT Serif</option>
+          <option value="PTMono">PT Mono</option><option value="Rubik">Rubik</option>
+          <option value="Fira">Fira Sans</option><option value="Comfort">Comfortaa</option>
+          <option value="Slab">Roboto Slab</option><option value="Exo">Exo 2</option>
+          <option value="Oswald">Oswald</option><option value="Hand">Caveat</option>
+        </select></label>
+        <label>Шрифт меню<select id="uiFont">
+          <option value="Plex">IBM Plex Sans</option><option value="Fira">Fira Sans</option>
+          <option value="Rubik">Rubik</option><option value="Exo">Exo 2</option>
+          <option value="Slab">Roboto Slab</option><option value="system">Системный</option>
         </select></label>
         <label>Размер<input type="range" id="size" min="65" max="155" step="5"><output for="size"></output></label>
         <label>Между буквами<input type="range" id="spacing" min="-3" max="15"><output for="spacing"></output></label>
         <label>Между словами<input type="range" id="gap" min="35" max="150" step="5"><output for="gap"></output></label>
         <label>Курсор<select id="cursor"><option value="bar">Черта</option><option value="line">Подчёркивание</option><option value="block">Блок</option><option value="none">Скрыт</option></select></label>
         <label>Анимация букв<select id="letters">
-          <option value="ink">Отскок</option><option value="blade">Взмах катаны</option>
+          <option value="ink">Отскок</option><option value="blade">Взмах</option>
           <option value="fall">Падение</option><option value="stamp">Штамп</option>
           <option value="glitch">Глитч</option><option value="shine">Свечение</option>
+          <option value="fracture">Расщепление</option><option value="flip">Переворот</option>
+          <option value="echo">Эхо</option><option value="focus">Фокус</option>
+          <option value="spring">Пружина</option><option value="swipe">Проявление</option>
           <option value="none">Без анимации</option>
         </select></label>
       </section>
       <section id="sword" hidden>
+        <select id="weapon" hidden aria-label="Оружие"></select>
+        <div id="weaponList" role="group" aria-label="Выбор оружия"></div>
+        <label>Оружие у таймера<input type="checkbox" id="showWeapon"></label>
+        <label>Завершение слова<select id="finishFX">
+          <option value="auto">По оружию</option><option value="slash">Косой срез</option>
+          <option value="split">Раскол</option><option value="saw">Распил</option>
+          <option value="chop">Рубящий удар</option><option value="cross">Крест-накрест</option>
+          <option value="shatter">Осколки</option><option value="scatter">Разлёт букв</option>
+          <option value="pulse">Импульс</option><option value="none">Без анимации</option>
+        </select></label>
+        <div class="soundRow"><label>Искры при ударе<input id="particles" type="checkbox"></label><button id="listen">Проверить удар</button></div>
+        <p id="soundNote" hidden>Включите звук и увеличьте громкость.</p>
         <div id="metal" class="colorGrid"></div>
         <label>Звук удара<select id="voice">
           <option value="steel">Сталь</option><option value="air">Ветер</option>
@@ -310,9 +345,7 @@
         </select></label>
         <label>Громкость<input type="range" id="volume" min="0" max="100" step="5"><output for="volume"></output></label>
         <label>Тон<input type="range" id="pitch" min="60" max="160" step="5"><output for="pitch"></output></label>
-        <div class="soundRow"><label>Звуки игры<input id="sounds" type="checkbox"></label><button id="listen">▶ Проверить удар</button></div>
-        <p id="soundNote" hidden>Включите звук и увеличьте громкость.</p>
-        <label>Искры при ударе<input id="particles" type="checkbox"></label>
+        <label>Звуки игры<input id="sounds" type="checkbox"></label>
       </section>
       <section id="play" hidden>
         <section id="updater" hidden aria-label="Обновление игры">
@@ -326,12 +359,12 @@
         </section>
         <label id="screenOption" hidden>На весь экран · F11<input type="checkbox" id="fullScreen"></label>
         <p id="resolution" hidden></p>
-        <label>Словарь<select id="pack"><option value="full">Расширенный</option><option value="basic">Базовый</option></select></label>
+        <label>Словарь<select id="pack"><option value="mixed">Смешанный</option><option value="basic">Простые слова</option><option value="full">Расширенный</option></select></label>
         <label>Длина слов<select id="length"><option value="all">Любая</option><option value="short">До 4 букв</option><option value="medium">5–6 букв</option><option value="long">От 7 букв</option></select></label>
         <p id="counts"></p>
         <label>Удар на последней букве<input id="auto" type="checkbox"></label>
         <label>Подсказки клавиш<input id="hints" type="checkbox"></label>
-        <p>Таймер стартует с первой буквы. Исправляйте ошибки клавишей Backspace. Пробел пропускает неверное слово.</p>
+        <p>В смешанном словаре 4 из 5 слов простые. Таймер стартует с первой буквы. Чтобы вернуться к предыдущему слову, нажмите Backspace в начале следующего, пока не набрали его верно целиком.</p>
         <p>Tab или Esc начинает раунд заново. В настройках таймер приостановлен.</p>
       </section>
       <section id="profiles" hidden>
@@ -349,12 +382,13 @@
   <dialog id="scores" aria-labelledby="scoreTitle">
     <form method="dialog"><button class="close" aria-label="Закрыть">×</button></form>
     <h2 id="scoreTitle"><svg id="avatar"><use href="#person"/></svg><span id="profileNameText"></span>
+      <button id="changeNick" aria-expanded="false" aria-controls="playerForm">Изменить ник</button>
       <button id="editPlayer" aria-expanded="false" aria-controls="playerForm">Сменить игрока</button>
     </h2>
     <form id="playerForm" hidden>
-      <label for="nickname">Ник</label>
+      <label id="nickLabel" for="nickname">Ник</label>
       <input id="nickname" autocomplete="off" maxlength="16" spellcheck="false" required>
-      <button>Сменить</button>
+      <button id="saveNick">Сменить</button>
     </form>
     <p id="playerNote" role="status"></p>
     <div class="scoreTabs">

@@ -139,6 +139,7 @@ const Lyrics = (() => {
       this.from=at;
       if (skipBreak) return;
       // A seek starts a fresh practice run, so replayed words can't count twice.
+      this.previous=null;
       this.index=this.firstWord=Math.min(this.words.length-1,this.cue(at));
       this.entry="";
       this.hits=this.misses=this.credit=this.cuts=this.streak=this.best=0;
@@ -160,6 +161,7 @@ const Lyrics = (() => {
       if (target<=this.index || target>=this.words.length) return false;
       if (this.exact) this.commit(false);
       if (this.index<target) this.streak=0;
+      this.previous=null;
       this.index=target;
       this.entry="";
       return true;

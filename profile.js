@@ -5,6 +5,19 @@ const PlayerStats = (() => {
   const day = (date = new Date()) =>
     Date.UTC(date.getFullYear(),date.getMonth(),date.getDate()) / 86400000;
 
+  // A nickname can change without moving stats, legacy records or a Drive binding.
+  const keyOf=name=>"player:"+name.toLowerCase();
+  const nickname=(store,name)=>store.nicknames?.[keyOf(name)] ?? name;
+  function findPlayer(store,name) {
+    const id=name.toLowerCase();
+    for (const [key,label] of Object.entries(store.nicknames || {}))
+      if (label.toLowerCase()===id) return key.slice(7);
+    for(const rows of Object.values(store.boards))
+      for(const row of rows) if(row.name.toLowerCase()===id) return row.name;
+    return Object.hasOwn(store.activity || {},keyOf(name)) || Object.hasOwn(store.nicknames || {},keyOf(name))
+      || id==="игрок" ? name : null;
+  }
+
   function profile(store,name) {
     const key = "player:" + name.toLowerCase();
     store.activity ??= {};
@@ -76,6 +89,6 @@ const PlayerStats = (() => {
     });
   }
 
-  return {day,profile,boardKey,best,peak,log,summary,calendar};
+  return {day,profile,nickname,findPlayer,keyOf,boardKey,best,peak,log,summary,calendar};
 })();
 if (typeof module!=="undefined") module.exports = PlayerStats;

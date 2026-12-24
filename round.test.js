@@ -9,7 +9,7 @@ for (const lang of ["ru", "en"]) {
     assert.ok(all.every(w => alphabet.test(w)));
     assert.ok(all.length >= 50000);
     assert.ok(all.every(w => w.length <= 12));
-    assert.equal(generateWords(lang,false,"all","basic").length,lang === "ru" ? 1500 : 1533);
+    assert.equal(generateWords(lang,false,"all","basic").length,lang === "ru" ? 1725 : 1839);
     assert.equal(new Set(all).size, all.length);
     const short = generateWords(lang, false, "short");
     const medium = generateWords(lang, false, "medium");
@@ -190,3 +190,47 @@ for(const lang of ["ru","en"]) {
     }
   });
 }
+
+test("Backspace reopens one confirmed entry, keeps errors and restores credit and streak",()=>{
+  const r=new Round("en",30,true);
+  for(const c of "katana win s") r.type(c,0);
+  assert.equal(r.streak,0);
+  assert.equal(r.backspace(1),"erase");
+  assert.equal(r.backspace(2),"return");
+  assert.equal(r.target,"wind");
+  assert.equal(r.entry,"win");
+  assert.equal(r.streak,1);
+  assert.equal(r.misses,1);
+  for(const c of "d ") r.type(c,20);
+  assert.equal(r.credit,12);
+  assert.equal(r.cuts,2);
+  assert.equal(r.best,2);
+  r.backspace(22);
+  assert.deepEqual([r.best,r.cuts,r.credit,r.streak],[1,1,7,1]);
+  r.type(" ",24);
+  assert.deepEqual([r.best,r.cuts,r.credit,r.streak],[2,2,12,2]);
+  assert.equal(r.backspace(30000),undefined);
+});
+
+test("Empty space is ignored and completing the next word closes the return window",()=>{
+  const r=new Round("ru",15,true);
+  for(const c of "к    ветер") r.type(c,10);
+  assert.equal(r.index,1);
+  for(let i=0;i<8;i++) r.backspace(50);
+  assert.equal(r.target,"ветер");
+  assert.equal(r.entry,"");
+  assert.equal(r.credit,0);
+});
+
+for (const lang of ["en","ru"]) test(lang+" mixed dictionary gives four familiar words in each five without duplicates",()=>{
+  for (const length of ["all","short","medium","long"]) {
+    const familiar=new Set(generateWords(lang,false,length,"basic"));
+    const all=new Set(generateWords(lang,false,length));
+    const batch=generateWords(lang,true,length,"mixed");
+    assert.ok(batch.length>=80);
+    assert.equal(new Set(batch).size,batch.length);
+    assert.ok(batch.every(w=>all.has(w) && (familiar.has(w) || w.length<=8)));
+    for(let i=0;i<batch.length;i+=5)
+      assert.equal(batch.slice(i,i+5).filter(w=>familiar.has(w)).length,4);
+  }
+});

@@ -19,10 +19,10 @@ const themes = {
 const decodeTheme = name => Object.fromEntries(themes[name].split(" ").map((hex, i) =>
   [Object.keys(colorNames)[i], "#" + hex]));
 const defaults = {
-  ...decodeTheme("Ронин"), typeface:"Jet", size:100, spacing:0, gap:68, cursor:"bar",
-  songCursor:true,
+  ...decodeTheme("Ронин"), axeGrip:"#c4a37c", axeBlade:"#43373a", typeface:"Jet", size:100, spacing:0, gap:68, cursor:"bar",
+  songCursor:true, weapon:"katana", showWeapon:true, finishFX:"auto", uiFont:"Plex", uiMotion:"soft",
   letters:"ink", voice:"steel", volume:80, pitch:100, particles:true, sounds:true,
-  auto:false, hints:true, length:"all", pack:"full",
+  auto:false, hints:true, length:"all", pack:"mixed",
   rhythm:reducedMotion.matches ? "off" : "sparks", rhythmLevel:65, weather:"off", density:45
 };
 
@@ -38,6 +38,8 @@ function applyAppearance() {
   for (const key in colorNames) {
     root.style.setProperty(key === "cut" ? "--slash" : "--" + key, p[key]);
   }
+  root.style.setProperty("--axe-wood",p.axeGrip);
+  root.style.setProperty("--axe-iron",p.axeBlade);
   root.style.setProperty("--face", p.typeface);
   root.style.setProperty("--size", p.size / 100);
   root.style.setProperty("--track", p.spacing / 100 + "em");
@@ -46,6 +48,9 @@ function applyAppearance() {
   root.dataset.face = p.typeface;
   root.dataset.cursor = p.cursor;
   root.dataset.letters=p.letters;
+  root.dataset.motion=p.uiMotion;
+  root.style.setProperty("--ui",(p.uiFont==="system" ? "" : p.uiFont+",")+'"Segoe UI",Arial,sans-serif');
+  Arsenal.sync();
   root.classList.toggle("light", luminance(p.background) > .32);
   document.querySelector("footer").hidden = !p.hints;
   document.querySelector('meta[name="theme-color"]').content = p.background;
@@ -69,6 +74,7 @@ function sampleWords() {
   for (const c of word.dataset.text.slice(0,2)) {
     const glyph=document.createElement("span");
     glyph.className="glyph typed";
+    glyph.dataset.input=c;
     glyph.textContent=c;
     word.append(glyph);
   }
@@ -86,9 +92,13 @@ function sampleWords() {
 }
 
 function syncSettings() {
+  stopDemo();
   // Profiles created before 1.9 stored the animation switch as a boolean.
   if (typeof preferences.letters==="boolean") preferences.letters=preferences.letters?"ink":"none";
   $("soundNote").hidden = true;
+  for(const key of ["blade","grip","axeBlade","axeGrip"]) {
+    $(key).parentElement.hidden=key.startsWith("axe") !== (preferences.weapon==="axe");
+  }
   for (const id in defaults) {
     const el = $(id);
     if (el.type === "checkbox") el.checked = preferences[id];
@@ -111,13 +121,17 @@ function setupSettings() {
       $("resolution").textContent="Разрешение игры · "+width+" × "+height+" пикселей";
     });
   }
+  for(const font of $("typeface").options) font.style.fontFamily=font.value+", var(--ui)";
+  for(const font of $("uiFont").options) font.style.fontFamily=font.value==="system" ? "system-ui" : font.value;
+  Arsenal.mount();
   setupProfiles();
-  for (const [key,label] of Object.entries(colorNames)) {
+  $("demo").onclick=()=>runDemo(true);
+  for (const [key,label] of Object.entries({...colorNames,axeBlade:"Лезвие",axeGrip:"Рукоять"})) {
     const cell = document.createElement("div");
     cell.innerHTML = '<label for="' + key + '">' + label + '</label><input type="color" id="' + key +
       '"><input type="text" spellcheck="false" maxlength="7" aria-label="' + label +
       ' HEX" id="' + key + 'Hex">';
-    $(["blade","grip","cut","spark"].includes(key) ? "metal" : "palette").append(cell);
+    $(["blade","grip","cut","spark","axeGrip","axeBlade"].includes(key) ? "metal" : "palette").append(cell);
     const hex = $(key+"Hex");
     hex.oninput = () => {
       if (!/^#?[0-9a-f]{6}$/i.test(hex.value)) return;
@@ -128,6 +142,7 @@ function setupSettings() {
     };
     hex.onblur = () => hex.value = preferences[key].toUpperCase();
   }
+  $("metal").prepend($("axeBlade").parentElement,$("axeGrip").parentElement);
   for (const name in themes) {
     const colors = decodeTheme(name);
     const b = document.createElement("button");
@@ -150,23 +165,27 @@ function setupSettings() {
       else preferences[id] = el.value;
       syncSettings();
       save();
+      if (["weapon","finishFX","particles"].includes(id)) runDemo(true);
+      if (["letters","typeface"].includes(id)) runDemo(false);
     };
   }
   for (const tab of $("tabs").children) {
     tab.onclick = () => {
+      stopDemo();
       for (const b of $("tabs").children) {
         b.setAttribute("aria-pressed", b === tab);
         $(b.dataset.panel).hidden = b !== tab;
       }
       $("panels").scrollTop = 0;
+      $("timerPreview").hidden=tab.dataset.panel!=="sword";
       if (tab.dataset.panel==="textPanel") sampleWords();
       Visuals.sync();
-      $("options").querySelectorAll(".strike").forEach(fx => fx.remove());
     };
   }
   $("tabs").firstElementChild.click();
   $("listen").onclick = () => {
-    strike($("sampleWord"), preferences.particles);
+    stopDemo();
+    previewStrike();
     play("cut");
     $("soundNote").hidden = preferences.sounds && preferences.volume > 0;
   };
@@ -192,7 +211,7 @@ function setupProfiles() {
       load.style.color = profile.values.active;
       load.style.borderLeftColor = profile.values.accent;
       load.onclick = () => {
-        Object.assign(preferences, profile.values);
+        Object.assign(preferences, defaults, profile.values);
         syncSettings();
         save();
         $("profileStatus").textContent = "Выбран набор «" + profile.name + "».";
@@ -230,3 +249,48 @@ function setupProfiles() {
   render();
 }
 
+
+// One-shot, silent preview. Playback never types in the real round or changes its clock.
+let demoTimer=0;
+function stopDemo(){
+  clearTimeout(demoTimer);
+  $("options").querySelectorAll(".strike").forEach(fx=>fx.remove());
+  if (!demoTimer) return;
+  demoTimer=0;
+  $("sampleWord").className="active word";
+  sampleWords();
+}
+function previewStrike(){
+  const word=$("sampleWord");
+  word.textContent=word.dataset.text;
+  word.className="word sliced";
+  strike(word,preferences.particles);
+  demoTimer=setTimeout(stopDemo,640);
+}
+function runDemo(hit){
+  stopDemo();
+  if (reducedMotion.matches || !$("options").open) return;
+  const word=$("sampleWord");
+  const chars=Array.from(word.dataset.text,letter=>{
+    const span=document.createElement("span");
+    span.textContent=letter;
+    span.className="glyph";
+    return span;
+  });
+  const caret=document.createElement("span");
+  caret.className="caret";
+  word.replaceChildren(caret,...chars);
+  let i=0;
+  function step(){
+    if (!$("options").open) return stopDemo();
+    if (i<chars.length) {
+      const glyph=chars[i++];
+      glyph.dataset.input=glyph.textContent;
+      glyph.classList.add("typed");
+      glyph.after(caret);
+      demoTimer=setTimeout(step,hit?65:118);
+    } else if (hit) previewStrike();
+    else demoTimer=setTimeout(stopDemo,480);
+  }
+  demoTimer=setTimeout(step,50);
+}

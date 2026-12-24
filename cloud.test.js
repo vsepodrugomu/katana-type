@@ -157,3 +157,17 @@ test("Drive creates a private app data file, checks versions and refuses corrupt
   stored={version:2};
   await assert.rejects(files.read(),/повреждено/);
 });
+
+test("nicknames preserve profile identity, legacy records and local players",()=>{
+  const data={...example("Игрок"),nickname:"Ветер_5"};
+  const local={records:{},boards:{}};
+  restore(local,data);
+  assert.equal(local.player,"Игрок");
+  assert.equal(stats.nickname(local,"Игрок"),"Ветер_5");
+  assert.equal(stats.findPlayer(local,"ветер_5"),"игрок");
+  assert.deepEqual(snapshot(local,"Игрок"),data);
+  assert.equal(stats.best(local,"Игрок","ru",15),92);
+  assert.throws(()=>restore(local,{...example("Ронин"),nickname:"Ветер_5"}));
+  assert.throws(()=>clean({...data,nickname:"<bad>"}));
+  assert.deepEqual(snapshot(local,"Игрок"),data);
+});

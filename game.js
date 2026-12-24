@@ -4,11 +4,13 @@ const $ = id => document.getElementById(id);
 const input = $("input");
 const words = $("words");
 const preferences = {
-  ...defaults, numbers:false, seconds: 30, lang: "ru", records: {}, player:"Игрок", boards:{}
+  ...defaults, mixedAvailable:true, numbers:false, seconds: 30, lang: "ru", records: {}, player:"Игрок", boards:{}
 };
 try {
   const saved=JSON.parse(localStorage.getItem("katana-type-v1"));
   Object.assign(preferences,saved);
+  // Earlier versions assigned "full" even when the player never chose a pack.
+  if (!saved?.mixedAvailable && saved?.pack==="full") preferences.pack="mixed";
   if (saved && !("songCursor" in saved) && saved.typeface==="Dot") preferences.typeface=defaults.typeface;
 } catch { /* Local storage may be disabled for file URLs. */ }
 
@@ -50,10 +52,12 @@ function reset(intro = false, song = null) {
   pausedAt = null;
   input.value = "";
   $("arena").hidden = false;
+  Arsenal.prepare(preferences.seconds);
   $("results").hidden = true;
   $("notice").textContent = "";
   $("remaining").hidden = true;
   $("durations").hidden = false;
+  $("durations").inert = false;
   $("numbers").disabled = $("language").disabled = false;
   syncControls();
   words.classList.toggle("phrases",!!round.numbers);
@@ -187,8 +191,7 @@ function refresh(now = performance.now()) {
   setValue("speed", wpm);
   setValue("accuracy", accuracy + "%");
   setValue("remaining", Math.ceil(left / 1000) + " с");
-  $("progress").style.transform = "scaleX(" + left / round.duration + ")";
-  $("progress").classList.toggle("low", left <= 5000);
+  if (!round.song) Arsenal.update(left,round.duration);
   if (!left) finish(wpm, accuracy);
 }
 
@@ -210,6 +213,7 @@ function finish(wpm, accuracy) {
   $("results").hidden = false;
   $("remaining").hidden = true;
   $("durations").hidden = false;
+  $("durations").inert = false;
   $("numbers").disabled = $("language").disabled = false;
   $("cutHint").hidden = true;
   if (round.song) stopTrack(round.song.audio);
@@ -230,14 +234,25 @@ function enter(char) {
   if (finished || pausedAt !== null) return;
   const now = performance.now();
   if (round.song) {
-    if (round.song.audio.paused || !round.target) return;
+    if (round.song.audio.paused) return;
     updateTrack();
-    if (!round.target || round.elapsed() < round.opens) return;
+    if (char!=="Backspace" && (!round.target || round.elapsed() < round.opens)) return;
   }
   if (round.elapsed(now) >= round.duration) return refresh(now);
   $("notice").textContent = "";
   if (char === "Backspace") {
-    round.entry = round.entry.slice(0, -1);
+    if (round.backspace(now)==="return") {
+      const items=words.querySelectorAll(".word");
+      const at=current ? Array.prototype.indexOf.call(items,current) : items.length;
+      if (current) {
+        current.className="word";
+        current.textContent=current.dataset.text;
+      }
+      current=items[at-1];
+      current.className="word";
+      document.querySelectorAll("body > .strike").forEach(fx=>fx.remove());
+      refresh(now);
+    }
     paintEntry();
     return;
   }
@@ -253,8 +268,9 @@ function enter(char) {
   const result = round.type(char, now, preferences.auto);
   if (ready && round.start !== null) {
     if (preferences.sounds) prepareSound();
-    $("remaining").hidden = false;
-    $("durations").hidden = true;
+    $("remaining").hidden = !round.song;
+    $("durations").hidden = !!round.song;
+    $("durations").inert = true;
     $("numbers").disabled = $("language").disabled = true;
     tick();
   }
@@ -325,6 +341,7 @@ function showDialog(id) {
   pausedAt = performance.now();
   cancelAnimationFrame(timer);
   $(id).showModal();
+  if (id==="options") Arsenal.sync();
 }
 $("settings").onclick = () => {
   syncSettings();
@@ -343,6 +360,7 @@ for (const dialog of document.querySelectorAll("dialog")) {
     if (dialog.id === "songSetup" && closeSetup()) return;
     if (round.song) resumeAfterDialog();
     if (dialog.id === "options") {
+      stopDemo();
       if (round.start === null && (round.length !== preferences.length || round.pack !== preferences.pack)) reset();
       alignRows();
       document.fonts.ready.then(alignRows);

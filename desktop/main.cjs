@@ -104,7 +104,41 @@ async function start() {
       await document.fonts.ready;
       reset(true);
       if (typeof require !== "undefined" || dictionary.ru.length < 50000 || dictionary.en.length < 50000) return false;
-      for (const c of "каташа ветер ") enter(c);
+      for (const face of ["Fira","PTMono","Rubik","Slab","Comfort","Exo","Oswald","Hand"]) {
+        const fonts = await document.fonts.load("20px " + face, "Ёж Hello");
+        if (fonts.length < 2) throw Error("Missing font subset for " + face);
+      }
+      for (const button of $("durations").children) {
+        button.click();
+        if (document.querySelectorAll("#weaponBar .timeMarks i").length !== Number(button.textContent))
+          throw Error("Time scale failed");
+      }
+      $("durations").children[1].click();
+      $("settings").click();
+      $("tabs").querySelector('[data-panel="sword"]').click();
+      for (const button of $("weaponList").children) {
+        button.click();
+        if (preferences.weapon !== button.dataset.kind || !button.matches('[aria-pressed="true"]'))
+          throw Error("Weapon selection failed");
+      }
+      $("weaponList").querySelector('[data-kind="axe"]').click();
+      $("showWeapon").click();
+      if (!$("timerWeapon").hidden || Arsenal.effect() !== "split") throw Error("Hidden weapon failed");
+      $("showWeapon").click();
+      await new Promise(resolve => {
+        $("options").addEventListener("close", resolve, {once:true});
+        $("done").click();
+      });
+      reset(true);
+      Arsenal.update(15000, 30000);
+      if ($("timeLabel").textContent !== "00:15" || document.querySelector("#weaponBar .weaponTime").style.transform !== "scaleX(0.5)")
+        throw Error("Weapon timer failed");
+      for (const c of "ката в") enter(c);
+      enter("Backspace");
+      enter("Backspace");
+      if (round.entry!=="ката" || current.dataset.text!=="катана" || current.classList.contains("skipped"))
+        throw Error("Return to previous word");
+      for (const c of "ша ветер ") enter(c);
       if (round.credit !== 6 || round.cuts !== 1 || !blade) return false;
       round.start -= round.duration;
       refresh();
@@ -122,6 +156,11 @@ async function start() {
         throw Error("Profile after first game");
       if ($("days").children.length!==365 || $("days").lastElementChild.dataset.level!=="1")
         throw Error("Calendar activity");
+      $("changeNick").click();
+      $("nickname").value="Луна";
+      $("playerForm").requestSubmit();
+      if ($("player").textContent!=="Луна" || $("dayCount").textContent!=="1" ||
+          $("ranking").rows[0].cells[1].textContent!=="Луна") throw Error("Change nickname");
       $("editPlayer").click();
       $("nickname").value = "Ронин";
       $("playerForm").requestSubmit();
@@ -145,7 +184,7 @@ async function start() {
       $("roundRank").click();
       if ($("ranking").rows[0].cells[1].textContent!=="Ронин") throw Error("Numbers leaderboard");
       $("boardNumbers").click();
-      if ($("ranking").rows[0].cells[1].textContent!=="Игрок") throw Error("Classic leaderboard");
+      if ($("ranking").rows[0].cells[1].textContent!=="Луна") throw Error("Classic leaderboard");
       const boardClosed=closed($("scores"));
       $("scores").close();
       await boardClosed;

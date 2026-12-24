@@ -847,7 +847,7 @@ function updateTrack() {
   else if (paused) message = "Пауза · Enter для продолжения";
   else if (!round.target) message = "Все слова пройдены";
   else if (wait > 650) message = "До слова " + Math.ceil(wait / 1000) + " с";
-  else if (preferences.hints && !preferences.auto && !round.index) message = "Пробел — удар катаной";
+  else if (preferences.hints && !preferences.auto && !round.index) message = "Пробел — "+Arsenal.selected().hint;
   setValue("notice",message);
   if (!current) return;
   current.classList.toggle("waiting", wait > 650);

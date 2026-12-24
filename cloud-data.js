@@ -35,6 +35,10 @@ const CloudData = (() => {
       stats.recent.push({...result(r),lang:r.lang,seconds:r.seconds,numbers:!!r.numbers,record:!!r.record});
     }
     const save={version,name,stats,bests:{},legacy:{}};
+    if (data.nickname!==undefined) {
+      check(data.nickname && data.nickname===board.nameOf(data.nickname));
+      save.nickname=data.nickname;
+    }
     for (const key of keys) {
       const row=bests[key];
       if (row) save.bests[key]={...result(row),cuts:number(row.cuts)};
@@ -49,12 +53,16 @@ const CloudData = (() => {
       const row=store.boards[k]?.find(r=>r.name.toLowerCase()===name.toLowerCase());
       if (row) bests[k]={time:0,...row};
     }
-    return clean({version:1,name,stats:profiles.profile(store,name),bests,legacy:store.records});
+    return clean({version:1,name,nickname:store.nicknames?.[profiles.keyOf(name)],stats:profiles.profile(store,name),bests,legacy:store.records});
   }
 
   function restore(store,data) {
-    const {name,stats,bests,legacy}=clean(data);
+    const {name,nickname,stats,bests,legacy}=clean(data);
     const id=name.toLowerCase();
+    const owner=profiles.findPlayer(store,nickname || name);
+    if (owner && owner.toLowerCase()!==id) throw Error("Ник уже занят другим местным игроком. Смените его перед загрузкой.");
+    if (nickname) (store.nicknames ??= {})[profiles.keyOf(name)]=nickname;
+    else if (store.nicknames) delete store.nicknames[profiles.keyOf(name)];
     store.player=name;
     store.activity ??= {};
     store.activity["player:"+id]=stats;

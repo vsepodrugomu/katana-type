@@ -92,31 +92,6 @@ main { width:min(84vw,1160px); min-width: 0; position: relative; }
 .stats span { color: var(--paper) }
 .stats svg { color: var(--red); margin-right: .1em; }
 .katana { height:32px; margin:clamp(10px,2vh,26px) 0 clamp(19px,3.5vh,50px) }
-.handle {
-  position:relative; width:14%; height:16px; border-radius:7px 2px 2px 7px;
-  background:url(assets/wrap.svg) center / auto 100% repeat-x,var(--grip);
-}
-.handle::before,.handle::after,.guard,.guard::after {
-  background:linear-gradient(180deg,#fff7,transparent 16%,#0007 33%,#fff3 49%,#0009 89%,#fff4),var(--blade);
-}
-.handle::before,.handle::after,.guard::after { content:""; position:absolute; inset-block:0; width:7px }
-.handle::before { left:0; border-radius:6px 1px 1px 6px }
-.handle::after { right:0; border-radius:1px }
-.guard {
-  position:relative; width:8px; height:100%; margin:0 12px 0 2px;
-  border-radius:50% / 15%; box-shadow:inset 1px 0 1px #fff5,inset -2px 0 2px #0007;
-}
-.guard::after { left:calc(100% + 1px); inset-block:27%; width:11px; border-radius:2px; filter:brightness(.8) }
-.blade {
-  flex:1; height:20px; margin-top:-4px; background:#28282e;
-  mask:url(assets/edge.svg) center / 100% 100% no-repeat;
-}
-#progress,.steel {
-  height:100%; transform-origin:left;
-  background:linear-gradient(177deg,#ffffff38,transparent 46%,#10102238 50%,transparent 57%),
-    linear-gradient(#fff5 15%,#24243745 45%,#14142766 59%,#ffffff50 69%,#ffffff18),var(--blade);
-}
-#progress.low { background-color:var(--mistake) }
 #arena {
   --base:clamp(30px,2.55vw,40px);
   font-size:min(calc(var(--base) * var(--size)), var(--cap,7.3vw), 72px);
@@ -200,7 +175,7 @@ main { width:min(84vw,1160px); min-width: 0; position: relative; }
 .error::after { position:absolute; content:attr(data-expected); top:.01em; left:0; width:100%; text-align:center; font-size:.48em; line-height:1; color:#ddd; letter-spacing:0 }
 [data-face=Dot] #words:lang(ru) .error::after { left:.26em }
 .bad { position:absolute; left:0; width:100%; text-align:center; top:50%; transform:translateY(-50%); color: #ff737a; text-decoration: underline 2px; text-underline-offset: .15em; }
-.skipped { color:var(--mistake); opacity:.7; text-decoration: line-through; }
+.skipped { color:var(--mistake); text-decoration:underline; text-underline-offset:.16em; text-decoration-thickness:.065em }
 .caret { display: inline-block; vertical-align: middle; position: relative; width: 0 }
 .caret::before {
   content: ""; height: 1em; width: 3px;
@@ -208,10 +183,9 @@ main { width:min(84vw,1160px); min-width: 0; position: relative; }
 }
 .sliced { color: transparent }
 .sliced::before,.sliced::after,.slice { position:absolute; inset:0; color:var(--past); content:attr(data-text); }
-.upper,.sliced::before { clip-path:polygon(0 0,100% 0,100% 42%,0 59%); transform: translate(2px,-1px) }
-.lower,.sliced::after { clip-path:polygon(0 59%,100% 42%,100% 100%,0 100%); transform: translate(-2px,1px) }
+.sliced::before { clip-path:polygon(0 0,100% 0,100% 42%,0 59%); transform: translate(2px,-1px) }
+.sliced::after { clip-path:polygon(0 59%,100% 42%,100% 100%,0 100%); transform: translate(-2px,1px) }
 .strike { position:fixed; z-index:2; pointer-events:none; white-space:pre }
-.strike canvas { position:absolute; width: 150%; height: 160%; top:-30%; left:-25% }
 #notice { text-align:center; font-size:18px; color: var(--red); height: 1.4em; margin-top:1em; }
 footer { justify-content:center; gap: 2em; color:var(--muted); font-size: clamp(17px, 1.4vw, 21px); margin-top:clamp(10px,2.5vh,40px); }
 footer > * { gap:.6em; }
@@ -266,9 +240,6 @@ button,input:not([type=checkbox]),textarea,select,#languages { border-radius:8px
   .language::before { display:none }
   #language, .timing { gap:.35em }
   .stats { width:100%; justify-content:space-between }
-  .handle { width:20%; height:12px }
-  .blade { height:15px }
-  .guard { width:6px; height:23px }
   .katana { margin:10px 0 16px }
   #arena { --base:clamp(25px,7vw,32px) }
   footer { font-size:16px; gap:1.2em; }
@@ -341,14 +312,11 @@ nav #profile { margin-right:8px }
 .stats { gap:1.25em; font-size:.95em }
 .stats span { color:var(--paper); font-size:1.12em }
 .katana { height:26px; margin:clamp(9px,1.5vh,18px) 0 clamp(20px,3.8vh,44px) }
-.handle { height:12px; width:12.5% }
-.guard { width:6px }
-.blade { height:14px }
 footer { font-size:16px; gap:1.8em; margin-top:1em }
 kbd { border:1px solid color-mix(in srgb,currentColor 26%,transparent); background:transparent; box-shadow:none; padding:2px 7px; font:13px Jet,monospace; border-radius:4px }
 #restart:hover kbd { box-shadow:none; color:var(--red) }
 header { transition:opacity .25s ease }
-body:has(#input:focus):has(#durations[hidden]) header:not(:hover) { opacity:.28 }
+body:has(#input:focus):has(#durations:is([inert],[hidden])) header:not(:hover) { opacity:.28 }
 #results h2 { font-size:clamp(22px,2vw,30px); letter-spacing:-.02em }
 #summary strong { font:500 clamp(26px,2.4vw,36px)/1.4 Jet,monospace }
 @media (max-width:740px) {

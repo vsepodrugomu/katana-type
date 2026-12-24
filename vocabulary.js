@@ -118,6 +118,23 @@ const vocabulary = {
     сундук клад поход дружина слава щит броня шлем копьё топор сабля кинжал посох
     печать руна талисман зелье тайник чудо магия видение судьба пещера подземелье факел костёр
     лагерь палатка скалы дух
+    я ты он мы вы ей им нам моя мои наши своё сама всех
+    тут вот нет да надо было будет был была были чтоб иду идём ходим
+    еду едет сплю вижу видел слышу знаю знает верю люблю хочу хочет могу можем
+    взял дали жду шёл шли дома всем две раз разы оба готов утром ночью
+    зимой летом весной осенью раньше ближе туда легче лучше пора рисую читаю пишу бегу
+    бежит плывёт ест пьёт смотрю ищу ищет беру даю несу везу зову помню играю
+    жила едут придёт приди дай иди бери держи стой сядь скажи пиши открой закрой
+    читай беги несёт сидит летит светит горит поёт любят сны песни игры дни руки
+    ноги глаза губы уши плечи друзья семьи гости дочка сыночек тётка дед бабуля внучка
+    ребята котик коты мышка зайка гуси ёжик пони рыбы птицы куры совы усы пельмени
+    сырок соки плита кружка супы сало яблоки груши пончик овощи фрукты орехи кабачок яйца
+    блины марка маркер буквы цифры столы окна двери ключи нитки стёкла кран зубы шкафы
+    углы садик улицы дворы поля леса горы листья кусты ветки реки ручьи лучи тучи
+    лужа льёт жарко белая милый новая первое светло мокро клик чат лайк пост блог
+    наушники уроки список числа слова книги тетради билеты станция вещи рубли покупки авто велик
+    футбол сбор танцы привет спасибо давай ладно вполне минуту часа часов лет назад вперёд
+    холодно
   `.trim().split(/\s+/),
   en: `
     katana wind shadow moon blade cherry path warrior fire mountain river light night
@@ -238,6 +255,28 @@ const vocabulary = {
     sprint movement format cursor saved option user shift typing volume display setting scale
     editor binary academy accident addition advantage afternoon agency agent airline aspect basket bath
     beer bell birth birthday bit building deal football god kid plant trip
+    i me my we us you he she him her its they ours mine
+    it no yes so whose did done has had be am is are were
+    was been shall should since up by as of on an to if yet
+    twice comes came goes went going got gets gave gives lets walks walked runs
+    ran riding rides takes took taken says said speaks spoke likes liked loves loved
+    lives lived sees saw seen knows knew makes made making writes wrote reads heard
+    told looks looked wants wanted feels felt moves moved finds found sent brings tries
+    tried uses used keeps kept calls called picks picked sits sat waits stood held
+    holds helps helped opens plays played playing sleeps starts stops works worked working talks
+    smiles eats ate cooked sings sang drinks draws asked thinks learns learned jumps swing
+    bought buys needs needed baked turns nice dear cute fair third dry sad days
+    nights times years months hours weeks friends kids girls boys names moms dads families
+    games parks shops stores rooms places beds birds dogs cats horses frogs pets ducks
+    bears cows ants bees bugs eyes noses ears feet arms hands heads legs fingers
+    teeth shoes hats shirts socks pants coats cups bowls plates cakes apples nuts pears
+    grapes peas eggs beans fries chips candy pies ham mugs forks pots cars buses
+    bikes roads trains trips ships boats planes wheels keys maps phones bags toys balls
+    tables walls chairs trees clouds flowers leaves fields hills stars colors suns seas beaches
+    waves skies lakes rivers stones plants seeds gardens woods farms houses doors windows floors
+    pages words books songs sounds ideas lines lists notes pens numbers letters lessons classes
+    schools movies cards points teams rules goals hello hey thanks thank please okay welcome
+    hi bye mom dad online post blog email files chat clip tonight
   `.trim().split(/\s+/),
 };
 if (typeof module !== "undefined") module.exports = vocabulary;

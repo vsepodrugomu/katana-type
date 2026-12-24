@@ -12,7 +12,7 @@
     if (!data) return "Сохранения нет";
     const peak=Math.max(0,...Object.values(data.bests).map(r=>r.wpm),...Object.values(data.legacy));
     const count=data.stats.count+data.stats.songs;
-    return data.name+" · "+count+" "+roundLabel(count)+" · "+peak+" WPM";
+    return (data.nickname || data.name)+" · "+count+" "+roundLabel(count)+" · "+peak+" WPM";
   }
 
   function draw() {
@@ -21,8 +21,8 @@
     const locked=!!busy || playing();
     $("showCloud").textContent=conflict ? "Аккаунт •" : "Аккаунт";
     $("profile").classList.toggle("cloudAttention",!!conflict);
-    setValue("cloudIdentity",signed ? status.email+" · "+status.player : "Локальный профиль · "+preferences.player);
-    setValue("cloudInfo",paused ? "Синхронизация приостановлена. Выберите игрока «"+status.player+"», чтобы продолжить." :
+    setValue("cloudIdentity",signed ? status.email+" · "+playerLabel(status.player) : "Локальный профиль · "+playerLabel(preferences.player));
+    setValue("cloudInfo",paused ? "Синхронизация приостановлена. Выберите игрока «"+playerLabel(status.player)+"», чтобы продолжить." :
       signed ? "Сверяем прогресс при запуске и после раунда. "+(status.last ? "Последняя синхронизация "+date(status.last)+"." : "") :
       status.configured ? "Войдите в браузере. Если на Диске ещё нет сохранения, игра создаст копию этого профиля." :
       "Для входа владельцу игры нужно подключить OAuth-клиент Google типа Desktop app. Пока можно играть локально.");
@@ -68,7 +68,8 @@
       localStorage.setItem("katana-type-v1",JSON.stringify(next));
     } catch { throw Error("Нет места для восстановления профиля. Освободите место и повторите."); }
     Object.assign(preferences,next);
-    scores.player=$("player").textContent=next.player;
+    scores.player=next.player;
+    updatePlayerLabel();
     if (round.start===null) round.player=next.player;
     editPlayer(false);
     renderProfile();

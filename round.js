@@ -8,7 +8,13 @@ const filtered = new Map();
 function wordPool(lang, length, pack = "full") {
   const key = [lang,length,pack].join("/");
   if (!filtered.has(key)) {
-    let list = (pack === "basic" ? basic : dictionary)[lang];
+    if (pack==="mixed") {
+      const both=wordPool(lang,length,"basic").concat(wordPool(lang,length,"extra"));
+      filtered.set(key,both);
+      return both;
+    }
+    let list = (pack === "basic" ? basic : pack==="extra" ? extra : dictionary)[lang];
+    if (pack==="extra") list=list.filter(w=>w.length<=8);
     if (length === "short") list = list.filter(w => w.length <= 4);
     if (length === "medium") list = list.filter(w => w.length >= 5 && w.length <= 6);
     if (length === "long") list = list.filter(w => w.length >= 7);
@@ -18,6 +24,24 @@ function wordPool(lang, length, pack = "full") {
 }
 
 function generateWords(lang, intro = false, length = "all", pack = "full") {
+  if (pack==="mixed") {
+    const easy=generateWords(lang,intro,length,"basic");
+    const harder=wordPool(lang,length,"extra").slice();
+    const result=[];
+    // Deal one varied word per five, with at least two familiar words between them.
+    for(let i=0;i+4<=easy.length;i+=4) {
+      const group=easy.slice(i,i+4);
+      const at=Math.floor(Math.random()*harder.length);
+      const word=harder[at];
+      harder[at]=harder[harder.length-1];
+      harder.pop();
+      // Keep the four fixed tutorial words intact.
+      const place=intro && i<8 ? (i===0 ? 4 : 2) : 1+Math.floor(Math.random()*3);
+      group.splice(place,0,word);
+      result.push(...group);
+    }
+    return result;
+  }
   const words = wordPool(lang, length, pack).slice();
   const fixed = intro && length === "all" ? 4 : 0;
   for (let i = words.length - 1; i > fixed; i--) {
@@ -40,6 +64,7 @@ class TypingRound {
     this.cuts = 0;
     this.streak = 0;
     this.best = 0;
+    this.previous = null;
   }
 
   get target() { return this.words[this.index]; }
@@ -62,11 +87,27 @@ class TypingRound {
     if (char === this.target[this.entry.length]) this.hits++;
     else this.misses++;
     this.entry += char;
+    if (this.exact) this.previous=null;
     if (auto && this.exact) return this.commit(false);
+  }
+
+  backspace(now) {
+    if (this.elapsed(now)>=this.duration) return;
+    if (this.entry) {
+      this.entry=this.entry.slice(0,-1);
+      return "erase";
+    }
+    if (!this.previous) return;
+    // Keep actual keystrokes in accuracy, undo only the provisional result.
+    Object.assign(this,this.previous);
+    this.previous=null;
+    return "return";
   }
 
   commit(space) {
     const correct = this.exact;
+    const {index,entry,cuts,credit,streak,best}=this;
+    this.previous=space ? {index,entry,cuts,credit,streak,best} : null;
     if (correct) {
       this.cuts++;
       this.streak++;

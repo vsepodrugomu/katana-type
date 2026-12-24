@@ -1,0 +1,196 @@
+@font-face { font-family:Fira; src:url(assets/fira-sans-latin.woff2) format("woff2"); font-display:swap; unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2116,U+2190-21FF }
+@font-face { font-family:Fira; src:url(assets/fira-sans-cyrillic.woff2) format("woff2"); font-display:swap; unicode-range:U+0400-04FF,U+2116 }
+@font-face { font-family:Slab; src:url(assets/roboto-slab-latin.woff2) format("woff2"); font-display:swap; unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2116,U+2190-21FF }
+@font-face { font-family:Slab; src:url(assets/roboto-slab-cyrillic.woff2) format("woff2"); font-display:swap; unicode-range:U+0400-04FF,U+2116 }
+@font-face { font-family:Exo; src:url(assets/exo-2-latin.woff2) format("woff2"); font-display:swap; unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2116,U+2190-21FF }
+@font-face { font-family:Exo; src:url(assets/exo-2-cyrillic.woff2) format("woff2"); font-display:swap; unicode-range:U+0400-04FF,U+2116 }
+@font-face { font-family:Comfort; src:url(assets/comfortaa-latin.woff2) format("woff2"); font-display:swap; unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2116,U+2190-21FF }
+@font-face { font-family:Comfort; src:url(assets/comfortaa-cyrillic.woff2) format("woff2"); font-display:swap; unicode-range:U+0400-04FF,U+2116 }
+@font-face { font-family:PTMono; src:url(assets/pt-mono-latin.woff2) format("woff2"); font-display:swap; unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2116,U+2190-21FF }
+@font-face { font-family:PTMono; src:url(assets/pt-mono-cyrillic.woff2) format("woff2"); font-display:swap; unicode-range:U+0400-04FF,U+2116 }
+@font-face { font-family:Rubik; src:url(assets/rubik-latin.woff2) format("woff2"); font-display:swap; unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2116,U+2190-21FF }
+@font-face { font-family:Rubik; src:url(assets/rubik-cyrillic.woff2) format("woff2"); font-display:swap; unicode-range:U+0400-04FF,U+2116 }
+@font-face { font-family:Hand; src:url(assets/caveat-latin.woff2) format("woff2"); font-display:swap; unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2116,U+2190-21FF }
+@font-face { font-family:Hand; src:url(assets/caveat-cyrillic.woff2) format("woff2"); font-display:swap; unicode-range:U+0400-04FF,U+2116 }
+@font-face { font-family:Oswald; src:url(assets/oswald-latin.woff2) format("woff2"); font-display:swap; unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2116,U+2190-21FF }
+@font-face { font-family:Oswald; src:url(assets/oswald-cyrillic.woff2) format("woff2"); font-display:swap; unicode-range:U+0400-04FF,U+2116 }
+
+/* Armoury and remaining time */
+#options { width:min(716px,95vw) }
+#panels { height:clamp(320px,47vh,432px); padding:0 6px 0 2px; scrollbar-width:thin }
+#weaponBar { height:clamp(34px,3.8vw,42px); margin:13px 0 clamp(15px,2.4vh,30px) }
+#durations[inert] { opacity:.62 }
+.timerStrip {
+  display:flex; align-items:center; gap:clamp(12px,1.35vw,22px); width:100%;
+  color:var(--accent); font:500 clamp(20px,1.7vw,26px)/1 Jet,monospace;
+}
+.timerIcon { flex:none; width:clamp(98px,11.5vw,166px); aspect-ratio:330 / 80; transform-origin:20% center }
+.timerIcon:has(.hatchet) { width:clamp(78px,8.5vw,110px); aspect-ratio:337 / 142 }
+#timerPreview .timerIcon:has(.hatchet) { width:85px }
+#weaponList .hatchet { height:44px; margin:-6px 0 0 }
+@media (max-width:580px) {
+  #weaponList button .hatchet { height:31px; margin:-5px 0 1px }
+  #timerPreview .timerIcon:has(.hatchet),#weaponBar .timerIcon:has(.hatchet) { width:66px }
+}
+.timeScale { position:relative; flex:1; height:4px; background:color-mix(in srgb,var(--text) 29%,transparent); border-radius:3px }
+.weaponTime { height:100%; transform-origin:left; background:currentColor; border-radius:inherit }
+.timeMarks { display:grid; grid-auto-flow:column; grid-auto-columns:1fr; position:absolute; inset:0; align-items:center; overflow:visible }
+.timeMarks i { height:4px; border-right:2px solid var(--background) }
+.timeMarks i:nth-child(5n):not(:last-child) { border-width:5px }
+.timeMarks i:last-child { border:0 }
+.timerStrip.low { color:var(--mistake) }
+#timerPreview { font-size:17px; gap:12px; height:36px }
+#timerPreview .timerIcon { width:122px }
+#timerPreview .weaponTime { transform:scaleX(.6) }
+@media (max-width:580px) {
+  #weaponBar,#timerPreview { gap:9px; font-size:16px }
+  .timerIcon,#timerPreview .timerIcon { width:78px }
+  .timeMarks i { border-width:1px }
+  .timeMarks i:nth-child(5n):not(:last-child) { border-width:2px }
+  #timerPreview .timeMarks i:not(:nth-child(5n)), .timerStrip[data-duration="60"] .timeMarks i:not(:nth-child(5n)) { border:0 }
+}
+#preview { padding:9px 38px 9px 20px; margin:14px 0; border-radius:8px }
+#preview #sample { margin:0; font-size:min(calc(29px * var(--size)), 6vw); min-height:1.75em }
+[data-face=Press] #preview #sample { font-size:min(calc(22px * var(--size)),4.25vw) }
+#demo { position:absolute; right:6px; top:7px; padding:6px; color:var(--text); line-height:0; z-index:1 }
+#demo svg { width:18px; height:18px; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; fill:none }
+#demo:hover { color:var(--accent) }
+svg.weaponArt { width:100%; height:100%; display:block; stroke:none; pointer-events:none; overflow:visible }
+#weaponList { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:9px; margin:1px 0 8px }
+#weaponList button {
+  position:relative; font-size:15px; color:#b6b7c1; background:#1b1b20; border-radius:6px;
+  padding:12px 9px 7px; border:1px solid #33343b; text-align:center;
+}
+#weaponList .weaponArt { height:32px; margin-bottom:6px }
+#weaponList button:hover { color:white; border-color:#67676f }
+#weaponList [aria-pressed=true], #weaponList [aria-pressed=true]:hover {
+  color:#fff; border-color:var(--red); background:linear-gradient(115deg,#ff576417,#ff576406),#19191e;
+}
+#weaponList [aria-pressed=true]::after {
+  content:""; position:absolute; top:4px; right:6px; width:4px; height:10px;
+  transform:skewX(-35deg); background:var(--red);
+}
+#sword #listen { font-size:15px; color:#ff8992; padding:7px 14px; background:#25252b }
+#sword #listen:hover { background:#333339; color:#fff }
+#sword #metal { padding:4px 0 9px }
+#panels #sword label { padding:7px 0 }
+#panels #textPanel label { padding:8px 0 }
+#panels #typeface { font-family:var(--face),var(--ui); font-size:17px }
+#panels #typeface option { font-size:16px }
+#panels #typeface option[value=Press], #panels #typeface:has([value=Press]:checked) { font-size:12px }
+#panels #typeface option[value=Hand], #panels #typeface:has([value=Hand]:checked) { font-size:22px }
+[data-face=Hand] #arena { --base:clamp(34px,3vw,46px) }
+@media (max-width:580px) {
+  #weaponList { gap:5px }
+  #weaponList button { padding:11px 4px 5px; font-size:14px }
+  #weaponList .weaponArt { height:21px }
+  #panels { padding-right:3px }
+  #panels select { max-width:55% }
+  #panels #typeface:has([value=Press]:checked) { font-size:10px }
+  #preview { padding-inline:10px 39px }
+  #timerPreview { height:28px }
+  #sword #listen { font-size:13px; padding-inline:8px }
+  [data-face=Hand] #arena { --base:clamp(27px,7vw,32px) }
+}
+@media (max-height:610px) {
+  #preview { margin:6px 0; padding-block:4px }
+  #timerPreview { height:28px }
+  #preview #sample { font-size:min(24px,5vw) }
+  #weaponBar { margin:4px 0 8px; height:32px }
+}
+
+@media (forced-colors:none) {
+  #panels input[type=checkbox] {
+    appearance:none; flex:none; width:36px; height:21px; margin:0;
+    border-radius:12px; background:#393940; border:1px solid #ffffff21;
+    cursor:pointer; padding:3px;
+  }
+  #panels input[type=checkbox]::before {
+    content:""; display:block; width:13px; height:13px; border-radius:50%; background:#dbdbe1;
+  }
+  #panels input[type=checkbox]:checked { background:var(--red) }
+  #panels input[type=checkbox]:checked::before { transform:translateX(15px); background:var(--on-accent) }
+  #panels input[type=checkbox]:hover { border-color:#fff9 }
+}
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-motion=off]) #panels input[type=checkbox] { transition:background var(--ease-time) }
+  html:not([data-motion=off]) #panels input[type=checkbox]::before {
+    transition:transform var(--ease-time) cubic-bezier(.27,.75,.32,1.3),background var(--ease-time);
+  }
+}
+
+/* A completed word leaves a quiet mark once the moving fragments clear. */
+.strike { color:var(--typed) }
+.strike .slice { color:var(--typed) }
+.strike .slashLine { position:absolute; inset:0; width:100%; height:100%; overflow:visible; fill:none; stroke-linecap:round }
+.strike i { position:absolute; top:49%; height:.055em; width:.19em; background:var(--spark); border-radius:50% }
+.strike .shock { position:absolute; inset:19% -6%; border:2px solid var(--slash); border-radius:50%; box-shadow:0 0 .24em var(--slash) }
+.strike .spray { position:absolute; inset:0 }
+.strike .spray span { display:inline-block }
+[data-finish=split] .sliced::before { clip-path:polygon(0 0,58% 0,43% 100%,0 100%); transform:translateX(-2px) rotate(-2deg) }
+[data-finish=split] .sliced::after { clip-path:polygon(58% 0,100% 0,100% 100%,43% 100%); transform:translateX(2px) rotate(2deg) }
+:is([data-finish=chop],[data-finish=saw]) .sliced::before { clip-path:inset(0 0 50%); transform:translateY(-1px) }
+:is([data-finish=chop],[data-finish=saw]) .sliced::after { clip-path:inset(50% 0 0); transform:translateY(2px) }
+:is([data-finish=none],[data-finish=pulse],[data-finish=scatter]) .sliced { color:var(--past) }
+:is([data-finish=none],[data-finish=pulse],[data-finish=scatter]) .sliced::before,
+:is([data-finish=none],[data-finish=pulse],[data-finish=scatter]) .sliced::after { content:none }
+
+/* Key feedback stays within the glyph's original advance width. */
+@media (prefers-reduced-motion:no-preference) {
+  [data-letters=fracture] .glyph.typed { position:relative; animation:joinInk 240ms both }
+  [data-letters=fracture] .glyph.typed::before,[data-letters=fracture] .glyph.typed::after {
+    position:absolute; inset:0; content:attr(data-input); pointer-events:none;
+    color:var(--typed); clip-path:polygon(0 0,100% 0,100% 39%,0 61%);
+    animation:joinTop 240ms cubic-bezier(.15,.7,.25,1) both;
+  }
+  [data-letters=fracture] .glyph.typed::after { clip-path:polygon(0 61%,100% 39%,100% 100%,0 100%); animation-name:joinBottom }
+  [data-letters=flip] .glyph.typed { animation:keyFlip 270ms ease-out }
+  [data-letters=echo] .glyph.typed { animation:keyEcho 280ms ease-out }
+  [data-letters=focus] .glyph.typed { animation:keyFocus 245ms ease-out }
+  [data-letters=spring] .glyph.typed { animation:keySpring 295ms ease-out; transform-origin:50% 78% }
+  [data-letters=swipe] .glyph.typed { animation:keySwipe 205ms ease-out }
+}
+@keyframes joinInk { 0%,89% { color:transparent } 90%,100% { color:var(--typed) } }
+@keyframes joinTop { from { transform:translate(.24em,-.19em); color:var(--blade) } 89% { opacity:1 } 90%,100% { transform:none;opacity:0 } }
+@keyframes joinBottom { from { transform:translate(-.24em,.19em); color:var(--slash) } 89% { opacity:1 } 90%,100% { transform:none;opacity:0 } }
+@keyframes keyFlip { from { transform:perspective(4em) rotateX(-94deg);color:var(--blade) } 68% { transform:perspective(4em) rotateX(17deg) } }
+@keyframes keyEcho { from { text-shadow:0 -.48em var(--slash),0 .48em var(--blade) } to { text-shadow:0 0 transparent,0 0 transparent } }
+@keyframes keyFocus { from { filter:blur(.12em); opacity:.52; transform:scale(1.14) } to { filter:blur(0) } }
+@keyframes keySpring { 0% { transform:scale(1.28,.45) } 45% { transform:scale(.88,1.22) } 73% { transform:scale(1.1,.89) } }
+@keyframes keySwipe { from { clip-path:polygon(-30% 0,0 0,-30% 100%,-60% 100%); color:var(--blade) } to { clip-path:polygon(-30% 0,140% 0,110% 100%,-60% 100%) } }
+
+/* Only controls move, never the active line or the timer. */
+@media (prefers-reduced-motion:no-preference) {
+  html[data-motion=soft] { --ease-time:195ms; --travel:6px }
+  html[data-motion=quick] { --ease-time:105ms; --travel:3px }
+  html:not([data-motion=off]) :is(button,select,kbd,summary,#demo svg,nav svg,.weaponArt) {
+    transition:background-color var(--ease-time),color var(--ease-time),border-color var(--ease-time),
+      transform var(--ease-time) cubic-bezier(.18,.78,.26,1),opacity var(--ease-time);
+  }
+  html:not([data-motion=off]) nav button:is(:hover,:focus-visible) svg { transform:translateY(-2px) scale(1.09) }
+  html:not([data-motion=off]) #settings:is(:hover,:focus-visible) svg { transform:rotate(32deg) }
+  html:not([data-motion=off]) :is(#demo:hover svg) { transform:rotate(-60deg) }
+  html:not([data-motion=off]) #weaponList button:hover svg { transform:translateY(-2px) rotate(-3deg) }
+  html:not([data-motion=off]) :is(.primary,.themes button,#listen):is(:hover,:focus-visible):enabled { transform:translateY(-2px) }
+  html:not([data-motion=off]) button:active:enabled { transform:scale(.96); transition-duration:65ms }
+  html:not([data-motion=off]) dialog[open] { animation:openPanel var(--ease-time) ease-out }
+  html:not([data-motion=off]) :is(#panels>section,#boardPanel,#profilePanel,#cloudPanel,#languages,#results):not([hidden]) {
+    animation:showPanel var(--ease-time) cubic-bezier(.15,.75,.22,1);
+  }
+  html:not([data-motion=off]) :is(.tabs,.scoreTabs) [aria-pressed=true] { animation:tabLift var(--ease-time) ease-out }
+  html:not([data-motion=off]) .weaponArt { animation:showPanel var(--ease-time) ease-out }
+  html:not([data-motion=off]) .metrics strong { animation:showPanel var(--ease-time) ease-out both; animation-delay:65ms }
+  html:not([data-motion=off]) #summary>div { animation:showPanel var(--ease-time) ease-out both }
+  #summary>div:nth-child(2) { animation-delay:45ms }
+  #summary>div:nth-child(3) { animation-delay:90ms }
+  #summary>div:nth-child(4) { animation-delay:135ms }
+}
+@keyframes openPanel { from { opacity:0 } }
+@keyframes showPanel { from { opacity:0; transform:translateY(var(--travel)) } }
+@keyframes tabLift { from { transform:translateY(2px); color:var(--muted) } }
+@media (prefers-reduced-motion:reduce) {
+  header { transition:none }
+  button:active { transform:none }
+}
+[data-motion=off] header { transition:none }
+[data-motion=off] button:active { transform:none }
