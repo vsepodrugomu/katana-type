@@ -102,6 +102,8 @@ async function start() {
   const passed = await page.executeJavaScript(`
     (async () => {
       await document.fonts.ready;
+      if(preferences.pack!=="common") throw Error("Common words not enabled");
+      preferences.pack="mixed";
       reset(true);
       if (typeof require !== "undefined" || dictionary.ru.length < 50000 || dictionary.en.length < 50000) return false;
       for (const face of ["Fira","PTMono","Rubik","Slab","Comfort","Exo","Oswald","Hand"]) {

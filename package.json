@@ -1,14 +1,11 @@
 {
   "name": "katana-type",
-  "version": "1.18.0",
+  "version": "1.19.0",
   "releaseNotes": [
-    "Backspace возвращает к предыдущему слову, пока следующее не набрано верно. Ошибки подчёркиваются.",
-    "В смешанном словаре четыре из пяти слов простые. Пополнили русские и английские списки.",
-    "Смените ник в профиле без потери рекордов и серии дней.",
-    "В настройках оружия появились топор, пила и тесак. У каждого оружия свой удар. Рядом с таймером можно показывать значок оружия.",
-    "Добавлены восемь шрифтов для печати и отдельный выбор шрифта меню.",
-    "Шесть новых анимаций букв и восемь вариантов завершения слова. Попробуйте их в предпросмотре.",
-    "Анимации меню можно ускорить или выключить на вкладке «Эффекты»."
+    "Таблица лидеров → Онлайн. Соревнуйтесь по никам на русском и английском за 15, 30 и 60 секунд.",
+    "Добавили «Частые» — по 200 повседневных слов для каждого языка. Смешанный и расширенный словари остались в настройках.",
+    "Плеер MP3 запоминает темп и позволяет повторять отрывок между A и B. В предпросмотре нажмите на слово для перехода к нему.",
+    "Улучшили сверку с вокалом и добавили импорт субтитров SRT и VTT вместе с LRC."
   ],
   "private": true,
   "description": "Katana Type — тренажёр скорости печати",
@@ -18,7 +15,7 @@
   "scripts": {
     "words": "node scripts/words.cjs",
     "start": "electron .",
-    "test": "node --test round.test.js leaderboard.test.js music.test.js links.test.js updates.test.js cloud.test.js",
+    "test": "node --test round.test.js leaderboard.test.js music.test.js links.test.js updates.test.js cloud.test.js online.test.js",
     "voice": "node scripts/voice.cjs",
     "icon": "node scripts/icon.cjs",
     "dist": "npm run icon && npm run voice && node scripts/updater.cjs && electron-builder --win portable --x64 --publish never && node scripts/manifest.cjs"

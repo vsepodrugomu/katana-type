@@ -16,7 +16,27 @@ const Lyrics = (() => {
 
   // Word-level timestamps win over line timestamps. Join timed syllables
   // inside a word so the player never needs a space in the middle.
+  function subtitleText(raw) {
+    if (!raw.includes("-->")) return raw;
+    const cue=/^(?:(\d{1,2}):)?(\d{2}):(\d{2})[.,](\d{3})\s+-->\s+(?:(\d{1,2}):)?(\d{2}):(\d{2})[.,](\d{3})/;
+    const ms=(m,i)=>(((Number(m[i] || 0)*60+Number(m[i+1]))*60+Number(m[i+2]))*1000+Number(m[i+3]));
+    const tag=t=>"["+Math.floor(t/60000)+":"+((t%60000)/1000).toFixed(3).padStart(6,"0")+"]";
+    const lines=[];
+    for(const block of raw.replace(/^\uFEFF/,"").replace(/\r\n?/g,"\n").split(/\n[ \t]*\n+/)){
+      const rows=block.trim().split("\n");
+      const at=rows.findIndex(s=>cue.test(s));
+      if(at<0) continue;
+      const match=rows[at].match(cue),start=ms(match,1),end=ms(match,5);
+      const text=rows.slice(at+1).join(" ").replace(/<[^>]*>/g,"").replace(/&amp;/g,"&").replace(/&nbsp;/g," ").trim();
+      if(end>start && text) lines.push({start,end,text});
+    }
+    if (!lines.length) return raw;
+    lines.sort((a,b)=>a.start-b.start);
+    return lines.map(({start,end,text},i)=>tag(start)+" "+text+(end<(lines[i+1]?.start ?? Infinity) ? "\n"+tag(end):"")).join("\n");
+  }
+
   function parse(raw, duration, options) {
+    raw=subtitleText(raw);
     const groups = [];
     let timed = false, offset = 0, count = 0;
     const add = (at, words) => {
@@ -179,7 +199,7 @@ const Lyrics = (() => {
       return data;
     }
   }
-  return {parse, SongRound};
+  return {parse, SongRound,subtitleText};
 })();
 
 if (typeof module !== "undefined") module.exports = Lyrics;

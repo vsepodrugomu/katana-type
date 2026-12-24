@@ -22,7 +22,7 @@ const defaults = {
   ...decodeTheme("Ронин"), axeGrip:"#c4a37c", axeBlade:"#43373a", typeface:"Jet", size:100, spacing:0, gap:68, cursor:"bar",
   songCursor:true, weapon:"katana", showWeapon:true, finishFX:"auto", uiFont:"Plex", uiMotion:"soft",
   letters:"ink", voice:"steel", volume:80, pitch:100, particles:true, sounds:true,
-  auto:false, hints:true, length:"all", pack:"mixed",
+  auto:false, hints:true, length:"all", pack:"common",
   rhythm:reducedMotion.matches ? "off" : "sparks", rhythmLevel:65, weather:"off", density:45
 };
 

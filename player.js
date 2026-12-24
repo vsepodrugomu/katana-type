@@ -75,8 +75,26 @@ const TrackView=(()=>{
     show($("seekTrack"),time,draft.audio.duration);
     setValue("position",clockText(time));
     const data=draft.data;
-    const i=data?.ends.findIndex(t=>t>time*1000) ?? -1;
-    setValue("monitorCue",i<0 ? "" : data.words.slice(i,i+4).join(" "));
+    const at=time*1000+(draft.offset || 0);
+    let lo=0,hi=data?.words.length || 0;
+    while(lo<hi) {
+      const mid=(lo+hi)>>>1;
+      if(data.ends[mid]<=at) lo=mid+1; else hi=mid;
+    }
+    const label=$("monitorCue"), text=data?.words.slice(lo,lo+4) || [];
+    const key=JSON.stringify([lo,...text,at>=data?.starts[lo]]);
+    if(label.dataset.key===key && label.childElementCount===text.length) return;
+    label.dataset.key=key;
+    label.replaceChildren();
+    text.forEach((word,n)=>{
+      const b=document.createElement("button");
+      b.textContent=word;
+      b.type="button";
+      b.classList.toggle("singing",!n && at>=data.starts[lo]);
+      b.title="Перейти к слову";
+      b.onclick=()=>{monitor.currentTime=Math.max(0,(draft.data.starts[lo+n]-(draft.offset || 0))/1000);updatePreview();};
+      label.append(b);
+    });
   }
   return {peaks,decode,overview,draw,show,updatePreview};
 })();

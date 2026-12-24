@@ -11,3 +11,7 @@ google-session.bin
 /dist/
 /build-cache/
 *.sqlite*
+
+.wrangler/
+.dev.vars*
+.env*

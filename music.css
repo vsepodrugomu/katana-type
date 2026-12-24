@@ -202,3 +202,14 @@
   .timeline { height:28px }
   .inSong #lyricCue,.inSong #notice,.inSong #transport { margin:3px 0 }
 }
+
+#practice { display:flex; align-items:center; gap:10px }
+#practice button { border:1px solid color-mix(in srgb,var(--muted) 32%,transparent); padding:4px 8px; font-size:14px }
+#practice button:disabled { opacity:.48; cursor:default }
+#practice #loopClear { border-color:transparent; color:var(--red) }
+.timeline.looping { background:linear-gradient(to right,transparent var(--loopStart),color-mix(in srgb,var(--accent) 16%,transparent) var(--loopStart) var(--loopEnd),transparent var(--loopEnd)) }
+#monitorCue { display:flex; align-items:center; gap:6px; flex:1 }
+#monitorCue button { white-space:nowrap; flex-shrink:0; max-width:100%; overflow:hidden; text-overflow:ellipsis }
+#monitorCue .singing,#monitorCue button:hover,#backPreview:hover,#nextPreview:hover { color:#ff828b }
+#backPreview,#nextPreview { color:#c4c4ca; font:14px Jet,monospace }
+@media (max-width:510px) { #markTools { gap:6px } #practice button { font-size:12px } }

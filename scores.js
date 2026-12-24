@@ -214,10 +214,10 @@ function renderProfile() {
 function renderBoard(rows, message = "") {
   const body = $("ranking");
   body.replaceChildren();
-  for (const [index,row] of rows.slice(0,10).entries()) {
+  for (const [index,row] of rows.slice(0,scores.online ? 20 : 10).entries()) {
     const tr = body.insertRow();
-    if (row.name.toLowerCase() === scores.player.toLowerCase()) tr.className = "mine";
-    for (const value of [index+1,playerLabel(row.name),row.wpm,row.accuracy+"%",row.cuts]) {
+    if (row.name.toLowerCase() === (scores.online ? playerLabel(scores.player) : scores.player).toLowerCase()) tr.className = "mine";
+    for (const value of [index+1,scores.online ? row.name : playerLabel(row.name),row.wpm,row.accuracy+"%",row.cuts]) {
       tr.insertCell().textContent = value;
     }
   }
@@ -230,6 +230,7 @@ function updateBoard() {
   for (const btn of $("boardTime").children)
     btn.setAttribute("aria-pressed", Number(btn.textContent) === seconds);
   $("boardNumbers").setAttribute("aria-pressed",scores.numbers);
+  if (scores.online) return Online.load();
   renderBoard(localScores(lang,seconds,scores.numbers));
 }
 
@@ -259,6 +260,7 @@ function editPlayer(open,rename=false) {
 
 function openScores(profile,player=preferences.player) {
   scores.player=player;
+  Online.mode(false);
   scores.lang=preferences.lang;
   scores.seconds=preferences.seconds;
   scores.numbers=preferences.numbers;

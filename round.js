@@ -4,6 +4,7 @@ const basic = typeof module !== "undefined" ? require("./vocabulary.js") : vocab
 const extra = typeof module !== "undefined" ? require("./words.js") : extendedVocabulary;
 const dictionary = {ru:basic.ru.concat(extra.ru), en:basic.en.concat(extra.en)};
 const filtered = new Map();
+const frequent = typeof module!=="undefined" ? require("./common.js") : CommonWords;
 
 function wordPool(lang, length, pack = "full") {
   const key = [lang,length,pack].join("/");
@@ -13,7 +14,7 @@ function wordPool(lang, length, pack = "full") {
       filtered.set(key,both);
       return both;
     }
-    let list = (pack === "basic" ? basic : pack==="extra" ? extra : dictionary)[lang];
+    let list = (pack==="common" ? frequent.lists : pack === "basic" ? basic : pack==="extra" ? extra : dictionary)[lang];
     if (pack==="extra") list=list.filter(w=>w.length<=8);
     if (length === "short") list = list.filter(w => w.length <= 4);
     if (length === "medium") list = list.filter(w => w.length >= 5 && w.length <= 6);
@@ -24,6 +25,7 @@ function wordPool(lang, length, pack = "full") {
 }
 
 function generateWords(lang, intro = false, length = "all", pack = "full") {
+  if (pack==="common") return frequent.deal(wordPool(lang,length,pack),Math.floor(Math.random()*4294967296));
   if (pack==="mixed") {
     const easy=generateWords(lang,intro,length,"basic");
     const harder=wordPool(lang,length,"extra").slice();
@@ -100,6 +102,7 @@ class TypingRound {
     if (!this.previous) return;
     // Keep actual keystrokes in accuracy, undo only the provisional result.
     Object.assign(this,this.previous);
+    if(this.ranked) this.ranked.marks=this.ranked.marks.slice(0,-1);
     this.previous=null;
     return "return";
   }
@@ -107,6 +110,7 @@ class TypingRound {
   commit(space) {
     const correct = this.exact;
     const {index,entry,cuts,credit,streak,best}=this;
+    if(this.ranked) this.ranked.marks+=correct ? (space ? "1":"2") : "0";
     this.previous=space ? {index,entry,cuts,credit,streak,best} : null;
     if (correct) {
       this.cuts++;

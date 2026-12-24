@@ -1,0 +1,15 @@
+CREATE TABLE IF NOT EXISTS players (
+  owner TEXT PRIMARY KEY, alias TEXT NOT NULL UNIQUE, name TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS best (
+  board TEXT NOT NULL, owner TEXT NOT NULL REFERENCES players(owner) ON DELETE CASCADE,
+  wpm INTEGER NOT NULL, accuracy INTEGER NOT NULL, cuts INTEGER NOT NULL, stamp INTEGER NOT NULL,
+  PRIMARY KEY(board,owner)
+);
+CREATE INDEX IF NOT EXISTS best_order ON best(board,wpm DESC,accuracy DESC,cuts DESC,stamp,owner);
+CREATE TABLE IF NOT EXISTS attempts (
+  ticket TEXT PRIMARY KEY, owner TEXT NOT NULL, name TEXT NOT NULL, lang TEXT NOT NULL,
+  seconds INTEGER NOT NULL, seed INTEGER NOT NULL, issued INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS expires ON attempts(issued);
+CREATE INDEX IF NOT EXISTS owned ON attempts(owner);

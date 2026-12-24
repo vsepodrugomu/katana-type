@@ -5,8 +5,9 @@ const SongSearch = (() => {
     return value.normalize("NFKC").toLowerCase().replace(/ё/g,"е").replace(/[^\p{L}\p{N}]+/gu,"");
   }
   function clean(value) {
-    return value.replace(/^\s*\d{1,2}(?:[._]|\s*-\s*)\s*(?=\p{L})/u,"")
-      .replace(/\s*[\[(](?:official|audio|video|lyrics?|visuali[sz]er|клип|текст песни|премьера|feat\.?|ft\.?|prod\.?)[^\])]*[\])]/gi,"")
+    return value.replace(/\s*[-–—|]\s*(?:official (?:music )?(?:video|audio)|lyrics?(?: video)?|текст песни|официальный клип)\s*$/i,"")
+      .replace(/^\s*\d{1,2}(?:[._]|\s*-\s*)\s*(?=\p{L})/u,"")
+      .replace(/\s*[\[(](?:official|audio|video|lyrics?|visuali[sz]er|клип|текст песни|официальн|аудио|видео|премьера|feat\.?|ft\.?|prod\.?)[^\])]*[\])]/gi,"")
       .replace(/\s+(?:feat\.?|ft\.?|prod\.?)\s+.+$/i,"")
       .replace(/_/g," ").replace(/\s+/g," ").trim();
   }
@@ -22,9 +23,9 @@ const SongSearch = (() => {
     const ru=(text.match(/[а-яё]/gi)||[]).length;
     const en=(text.match(/[a-z]/gi)||[]).length;
     const letters=(text.match(/\p{L}/gu)||[]).length;
-    if (letters<18) return "auto";
+    if (letters<10) return "auto";
     if (ru/letters>.85) return "ru";
-    if (en/letters>.85 && /\b(the|and|for|you|your|are|with|this|that|my|but|from)\b/i.test(text)) return "en";
+    if (en/letters>.85 && /\b(the|and|for|you|your|are|with|this|that|my|but|from|we|they|there|what|here|have|when|will|just|into|can|night|love|feel|heart|never|again|light|time|dream)\b/i.test(text)) return "en";
     return "auto";
   }
 
@@ -95,6 +96,21 @@ const SongSearch = (() => {
     return {value,source:"Lyrics.ovh",artist:singer,title:track,timed:false};
   }
 
+  // Match a recognizer's expanded contractions to a single word in the editor.
+  // Keep the original text and punctuation for typing.
+  const expanded=new Map(Object.entries({
+    im:"iam",youre:"youare",theyre:"theyare",ive:"ihave",youve:"youhave",weve:"wehave",
+    youll:"youwill",theyll:"theywill",cant:"cannot",dont:"donot",doesnt:"doesnot",
+    didnt:"didnot",isnt:"isnot",arent:"arenot",wont:"willnot",wouldnt:"wouldnot",
+    couldnt:"couldnot",shouldnt:"shouldnot",hasnt:"hasnot",havent:"havenot",
+    gonna:"goingto",wanna:"wantto",gotta:"gotto"
+  }));
+  function spoken(word) {
+    const key=normalize(word);
+    if (/^[а-яё]+$/i.test(key)) return key.replace(/(.)\1{2,}/g,"$1");
+    return expanded.get(key) || key;
+  }
+
   // A single typo is useful between reliable matches, but never evidence on its own.
   function near(a,b) {
     if (a.length>b.length) return near(b,a);
@@ -135,18 +151,23 @@ const SongSearch = (() => {
   // more reliably than isolated articles. Never replace lyrics with ASR output.
   function align(original,heard,minCoverage=.35) {
     if (!heard?.timed) return null;
-    const a=original.words.map(normalize), b=heard.words.map(normalize);
+    const a=original.words.map(spoken), b=heard.words.map(spoken);
     const stride=b.length+1;
     if (a.length<3 || b.length<3 || (a.length+1)*stride>9000000) return null;
-    const scores=new Uint16Array((a.length+1)*stride);
+    const scores=new Uint32Array((a.length+1)*stride);
+    // When the same line occurs twice, favour the rendition nearest its existing cue.
+    // Time breaks ties only, it cannot outweigh a single additional lexical match.
+    const unit=original.timed ? 65536 : 1;
     for (let i=1;i<=a.length;i++) {
       const row=i*stride;
       for (let j=1;j<=b.length;j++) {
         const p=row+j;
         const previous=Math.max(scores[p-1],scores[p-stride]);
         const adjacent=i>1 && j>1 && a[i-2]===b[j-2];
-        scores[p]=a[i-1] && a[i-1]===b[j-1] ?
-          Math.max(previous,scores[p-stride-1]+Math.min(8,a[i-1].length)+(adjacent?3:0)) : previous;
+        if (a[i-1] && a[i-1]===b[j-1]) {
+          const close=original.timed ? Math.max(0,20-Math.floor(Math.abs(original.starts[i-1]-heard.starts[j-1])/400)) : 0;
+          scores[p]=Math.max(previous,scores[p-stride-1]+unit*(Math.min(8,a[i-1].length)+(adjacent?3:0))+close);
+        } else scores[p]=previous;
       }
     }
     const pairs=[];
@@ -159,6 +180,8 @@ const SongSearch = (() => {
     if (pairs.length<2 || pairs.length/b.length<.25) return null;
     const anchors=refine(pairs.reverse(),a,b,heard);
     const coverage=anchors.length/a.length;
+    // A few repeated articles or pronouns alone cannot establish synchronisation.
+    if (coverage<.65 && !anchors.some(p=>a[p.i].length>=4)) return null;
     if (anchors.length<3 || coverage<minCoverage) return null;
     if (anchors.length<a.length && !anchors.some(({i,j},k)=>i===anchors[k+1]?.i-1 && j===anchors[k+1]?.j-1))
       return null;
@@ -200,7 +223,15 @@ const SongSearch = (() => {
         stop>original.ends.at(-1)+.1 || (i && starts[i]<ends[i-1]-.1))) return null;
     return {starts,ends,timed:true,coverage};
   }
-  return {find,library,ranked,align,clean,fileInfo,languageHint};
+  function voiceQuality(words,lang) {
+    if(!words.length) return 0;
+    const tokens=words.map(normalize);
+    const alphabet=lang==="ru" ? /[а-я]/ : lang==="en" ? /[a-z]/ : /\p{L}/u;
+    const fraction=tokens.filter(w=>alphabet.test(w)).length/tokens.length;
+    const diverse=new Set(tokens).size/Math.min(12,tokens.length);
+    return fraction*Math.min(1,diverse)*Math.min(1,tokens.length/4);
+  }
+  return {find,library,ranked,align,clean,fileInfo,languageHint,voiceQuality};
 })();
 
 if (typeof module!=="undefined") module.exports=SongSearch;

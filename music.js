@@ -46,7 +46,7 @@ function preview(message) {
   if (message !== undefined) setValue("lyricStatus", message);
   $("markTools").hidden = $("markLine").hidden = linkMode || !draft?.ready;
   setup.classList.toggle("loaded",!!draft?.ready);
-  if (!draft?.ready || linkMode) setValue("monitorCue","");
+  if (!draft?.ready || linkMode) $("monitorCue").replaceChildren();
   $("recognize").disabled = !draft?.ready || $("vocalLanguage").value === "off";
   if (!recognizing) setValue("recognize",editor.value.trim() ? "Сверить с вокалом" : "Распознать вокал");
   if (!recognizing && draft?.audio?.error) $("recognize").disabled=true;
@@ -185,7 +185,7 @@ async function recognizeVocal(align=false) {
   const cached=item.transcript;
   if (align && cached && (cached.key===key || (chosen==="auto" && cached.key==="auto-"+$("cleanVoice").checked))) {
     if (applyTiming(cached.heard,"Whisper",.35)) return;
-    if (cached.key===key) return preview("Мало совпадений. Проверьте текст или смените язык и фильтр.");
+    if (cached.key===key && cached.checkedText===editor.value) return preview("Мало совпадений. Проверьте текст или смените язык и фильтр.");
   }
   if (file?.size > 128*1024*1024 || draft.audio.duration > 1800)
     return preview("Для распознавания нужен трек до 30 минут и 128 МБ. Можно вставить текст.");
@@ -201,36 +201,52 @@ async function recognizeVocal(align=false) {
     if (version !== revision) return;
     if (!prepared) return preview(file ? "В записи тишина. Выберите другой MP3 или вставьте текст." :
       "Плеер не передал слышимый звук. Используйте MP3 или метки LRC.");
-    let value = await window.vocal.recognize(prepared,language);
-    if (version !== revision) return;
-    if (value === null) throw new Error("Voice engine");
-    const parseVoice=text=>Lyrics.parse(text,item.audio.duration*1000,{strip:true,lower:true});
-    let heard=parseVoice(value);
-    function aligned() {
-      if (!heard.words.length) return false;
-      item.transcript={key,heard};
-      return align && applyTiming(heard,"Whisper",.35);
+    const candidates=[];
+    const original=align && Lyrics.parse(editor.value,item.audio.duration*1000,{
+      lower:$("lower").checked,strip:$("strip").checked
+    });
+    async function listen(bytes,lang) {
+      const value=await window.vocal.recognize(bytes,lang);
+      if (version!==revision || !value) return;
+      const heard=Lyrics.parse(value,item.audio.duration*1000,{strip:true,lower:true});
+      if(!heard.words.length) return;
+      const times=align && SongSearch.align(original,heard,.35);
+      const quality=SongSearch.voiceQuality(heard.words,lang);
+      candidates.push({value,heard,times,quality});
     }
-    if (aligned()) return;
-    // A stereo centre filter can suppress a panned voice. Try the original once,
-    // keeping the user's editor intact if neither pass supplies enough matches.
-    if (file && $("cleanVoice").checked && (align || !heard.words.length)) {
+    await listen(prepared,language);
+    if(version!==revision) return;
+    const first=candidates[0];
+    const hint=chosen==="auto" && !align ? SongSearch.languageHint($("title").value) : "auto";
+    const uncertain=align ? !(first?.times?.coverage>=.72) : !first || first.quality<.45;
+    // Keep both candidates so a worse second decode can never replace a good one.
+    if (uncertain && ((file && $("cleanVoice").checked) || (align && chosen==="auto" && language!=="auto"))) {
       $("voiceProgress").removeAttribute("value");
-      preview("Проверяем исходную запись без фильтра…");
       try {
-        const clip=await TrackView.decode(item);
-        if (revision!==version) return;
-        value=await window.vocal.recognize(unfiltered(clip),language);
-      } finally { item.decode=null; }
+        if (file && $("cleanVoice").checked) {
+          preview("Сравниваем с оригиналом без фильтра…");
+          const clip=await TrackView.decode(item);
+          if(revision!==version) return;
+          await listen(unfiltered(clip),hint==="auto" ? language : hint);
+        } else {
+          preview("Проверяем автоопределение языка…");
+          await listen(prepared,"auto");
+        }
+      } catch(e) { if (!first) throw e; }
       if (revision!==version) return;
-      heard=parseVoice(value || "");
-      if (aligned()) return;
     }
-    if (align) return preview("Мало совпадений с вокалом. Сохранили исходный текст и метки.");
-    if (!heard.words.length) return preview("Вокал не удалось разобрать. Выберите язык или вставьте текст.");
-    loadText(value,"Whisper · Проверьте слова и время перед игрой.");
+    candidates.sort((a,b)=>(b.times?.coverage || 0)-(a.times?.coverage || 0) || b.quality-a.quality);
+    const best=candidates[0];
+    if (!best) return preview("Вокал не удалось разобрать. Выберите язык или вставьте текст.");
+    item.transcript={key,heard:best.heard,checkedText:align ? editor.value : null};
+    if (align) {
+      if (best.times && applyTiming(best.heard,"Whisper",.35)) return;
+      return preview("Мало совпадений с вокалом. Сохранили исходный текст и метки.");
+    }
+    loadText(best.value,"Whisper · "+(best.quality<.45 ? "Возможно, слышен аккомпанемент. Проверьте язык и текст." :
+      "Проверьте слова и время перед игрой."));
   } catch (error) {
-    if (version === revision) preview(file ? "Распознавание недоступно. Вставьте текст или откройте LRC / TXT." :
+    if (version === revision) preview(file ? "Распознавание недоступно. Вставьте текст или откройте субтитры." :
       (/^[А-ЯЁ]/.test(error.message) ? error.message : "Нет доступа к звуку плеера. Попробуйте MP3 или метки LRC."));
   } finally {
     if (file) item.decode=null;
@@ -343,7 +359,7 @@ async function selectTrack(file) {
       editor.value = "";
     }
     if ($("lookup").checked && setup.open) searchLyrics();
-    else fallback("Вставьте текст, откройте LRC / TXT или нажмите «Найти текст».");
+    else fallback("Вставьте текст, откройте субтитры или нажмите «Найти текст».");
   };
   audio.src = URL.createObjectURL(file.type==="audio/mpeg"?file:file.slice(0,file.size,"audio/mpeg"));
   audio.load();
@@ -550,7 +566,7 @@ function loadLink() {
     $("title").value=names.title.slice(0,160);
     $("artist").value=names.artist.slice(0,160);
     if ($("lookup").checked) searchLyrics();
-    else preview("Вставьте текст или откройте LRC / TXT.");
+    else preview("Вставьте текст или откройте субтитры.");
   },message=>{
     if (version!==linkVersion || draft!==placeholder) return;
     setValue("linkHelp",message);
@@ -611,7 +627,7 @@ $("lyricsFile").onchange = async e => {
     let text;
     try { text = new TextDecoder("utf-8",{fatal:true}).decode(bytes); }
     catch { text = new TextDecoder("windows-1251").decode(bytes); }
-    loadText(text,file.name);
+    loadText(Lyrics.subtitleText(text),file.name);
     if (draft?.ready && !draft.data?.timed && draft.data?.words.length && canAnalyze())
       void recognizeVocal(true);
   } catch {
@@ -630,15 +646,36 @@ editor.oninput = event => {
   preview(linkMode ? "Нажмите «Сверить с вокалом» или откройте LRC с готовыми метками." :
     "Выберите строку и нажмите «Метка строки», когда она зазвучит.");
 };
+let previewFrame;
+function followPreview() {
+  cancelAnimationFrame(previewFrame);
+  if (!setup.open || linkMode || !draft?.ready) return;
+  TrackView.updatePreview();
+  if (!monitor.paused) previewFrame=requestAnimationFrame(followPreview);
+}
 monitor.ontimeupdate=TrackView.updatePreview;
+for (const [id,delta] of [["backPreview",-5],["nextPreview",5]]) {
+  $(id).onclick=()=>{
+    if (!draft?.ready || linkMode) return;
+    monitor.currentTime=Math.max(0,Math.min(draft.audio.duration,monitor.currentTime+delta));
+    TrackView.updatePreview();
+  };
+}
+if (Array.from($("rate").options).some(o=>o.value===preferences.songRate)) $("rate").value=preferences.songRate;
+function saveRate() {
+  preferences.songRate=$("rate").value;
+  monitor.playbackRate=Number(preferences.songRate);
+  save();
+}
 $("liveRate").innerHTML=$("rate").innerHTML;
 $("liveRate").onchange=()=>{
   if (!round.song || finished) return;
   round.setRate(Number($("liveRate").value));
   $("rate").value=$("liveRate").value;
+  saveRate();
   focusTyping();
 };
-monitor.onplay = () => setValue("listenTrack","Пауза");
+monitor.onplay = () => {setValue("listenTrack","Пауза");followPreview();};
 monitor.onpause = () => setValue("listenTrack","Слушать");
 $("seekTrack").oninput = e => { monitor.currentTime = e.target.valueAsNumber; };
 $("listenTrack").onclick = () => {
@@ -646,7 +683,7 @@ $("listenTrack").onclick = () => {
   monitor.playbackRate = Number($("rate").value);
   monitor.play().catch(() => preview("Не удалось начать прослушивание."));
 };
-$("rate").onchange = () => { monitor.playbackRate = Number($("rate").value); };
+$("rate").onchange = saveRate;
 $("markLine").onclick = () => {
   cancelSearch();
   const start = editor.value.slice(0,editor.selectionStart).lastIndexOf("\n") + 1;
@@ -727,6 +764,8 @@ function startTrack(song) {
   audio.dock?.(true);
   $("timelineRow").hidden=$("correction").hidden=false;
   $("liveRate").hidden=!!audio.external;
+  $("practice").hidden=!!audio.external;
+  clearPractice();
   $("liveRate").value=String(rate);
   $("liveSeek").max=audio.duration;
   $("liveSeek").value=0;
@@ -805,8 +844,42 @@ function moveSongCursor(cue,now,behind) {
   $("cueWord").classList.add("songMark");
   $("cueWord").style.setProperty("--song-x",x);
 }
+function clearPractice() {
+  if (round.song) round.loop=null;
+  setValue("loopA","A · Начало");
+  setValue("loopB","B · Конец");
+  $("loopB").disabled=$("loopClear").hidden=true;
+  $("liveSeek").parentElement.classList.remove("looping");
+}
+$("loopA").onclick=()=>{
+  if (!round.song || finished || round.song.audio.external) return;
+  clearPractice();
+  round.loop={a:round.elapsed()};
+  setValue("loopA","A "+clockText(round.loop.a/1000));
+  $("loopB").disabled=$("loopClear").hidden=false;
+  focusTyping();
+};
+$("loopB").onclick=()=>{
+  if (!round.loop || finished) return;
+  const {a}=round.loop,b=round.elapsed();
+  if (b-a<1000) {setValue("loopB","Минимум 1 с");return focusTyping();}
+  round.loop.b=b;
+  const bar=$("liveSeek").parentElement;
+  bar.style.setProperty("--loopStart",a/round.duration*100+"%");
+  bar.style.setProperty("--loopEnd",b/round.duration*100+"%");
+  bar.classList.add("looping");
+  setValue("loopB","B "+clockText(b/1000));
+  focusTyping();
+};
+$("loopClear").onclick=()=>{clearPractice();focusTyping();};
 function updateTrack() {
   const {audio,starts,ends} = round.song;
+  if (round.loop?.b && round.elapsed()>=round.loop.b) {
+    const ended=audio.ended;
+    round.seek(round.loop.a/1000);
+    rebuildSong();
+    if(ended) playTrack(audio);
+  }
   const position=round.elapsed();
   const now=position+round.offset;
   const cue=round.cue(position);
@@ -835,7 +908,7 @@ function updateTrack() {
     setValue("songTime",clockText(position/1000)+" / "+clockText(audio.duration));
   }
   setValue("jump",round.index ? "Пропустить паузу" : "Пропустить вступление");
-  const canJump=wait>3500 && starts[round.index]-round.offset<round.duration;
+  const canJump=!round.loop?.b && wait>3500 && starts[round.index]-round.offset<round.duration;
   if ($("jump").hidden === !!canJump) $("jump").hidden=!canJump;
   const toggleLabel = $("togglePause").querySelector("span");
   if (toggleLabel.textContent !== label) toggleLabel.textContent = label;
@@ -875,7 +948,8 @@ for (const id of ["liveSeek","seekTrack"]) {
     const part=Math.max(0,Math.min(1,(e.clientX-rect.left)/rect.width));
     const at=part*Number(slider.max);
     const data=id==="liveSeek" ? round.song : draft?.data;
-    const i=data?.ends.findIndex(t=>t>at*1000+(data.offset || 0));
+    const offset=id==="liveSeek" ? round.offset : draft?.offset || 0;
+    const i=data?.ends.findIndex(t=>t>at*1000+offset);
     const word=data?.words[i] || "";
     slider.parentElement.style.setProperty("--at",part*100+"%");
     slider.parentElement.dataset.hint=clockText(at)+(word ? " · "+word.slice(0,16) : "");
@@ -892,6 +966,7 @@ $("liveSeek").oninput=e=>{
 $("liveSeek").onchange=e=>{
   scrubbing=false;
   if (!round.song || finished) return;
+  clearPractice();
   round.seek(e.target.valueAsNumber);
   rebuildSong();
   refresh();
@@ -902,6 +977,7 @@ window.addEventListener("resize",()=>{
   if (round.song && !finished) TrackView.draw($("gameWave"),round.song.peaks);
 });
 $("jump").onclick = () => {
+  clearPractice();
   round.seek((round.song.starts[round.index]-round.offset-1000)/1000,true);
   focusTyping();
 };

@@ -165,3 +165,19 @@
   #scoreTitle { flex-wrap:wrap }
   #profileNameText { flex:1 0 78% }
 }
+
+#boardModes { display:flex; gap:5px; align-items:center; margin:17px 0 0 }
+#boardModes button { color:#bdbdc6; font-size:15px; padding:7px 13px; border-radius:7px }
+#boardModes button[aria-pressed=true] { color:#ff9ba2; background:#392129 }
+#boardModes button:hover,#removeRace:hover { color:white }
+#reloadBoard { margin-left:auto }
+#racePanel { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; padding:15px 0; border-top:1px solid #34343d }
+#scores #racePanel p { margin:2px 0; font-size:14px }
+#racePanel strong { font-size:18px }
+#startRace { font-size:16px; padding:11px 18px; margin:0 }
+#scores #raceStatus,#raceResult,#raceBadge { color:var(--red); font-size:16px }
+#raceBadge { margin:10px 0 0 }
+#racePrivacy { border-top:1px solid #34343d; margin-top:12px; padding:8px 0 }
+#racePrivacy p,#removeRace { color:#acacb4; font-size:14px }
+#removeRace { text-decoration:underline; text-underline-offset:4px }
+@media (max-width:510px) { #boardModes button { font-size:13px; padding:7px } }

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; media-src blob: https:; frame-src https://w.soundcloud.com; connect-src https://lrclib.net https://api.lyrics.ovh; object-src 'none'; base-uri 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; media-src blob: https:; frame-src https://w.soundcloud.com; connect-src https://katana-type-scores.taitzininja.workers.dev https://lrclib.net https://api.lyrics.ovh; object-src 'none'; base-uri 'none'">
   <title>Katana Type — игра на скорость печати</title>
   <link rel="icon" href="assets/keyboard.svg">
   <link rel="stylesheet" href="style.css">
@@ -12,6 +12,7 @@
   <script defer src="vocabulary.js"></script>
   <script defer src="words.js"></script>
   <script defer src="numbers.js"></script>
+  <script defer src="common.js"></script>
   <script defer src="round.js"></script>
   <script defer src="lyrics.js"></script>
   <script defer src="song-search.js"></script>
@@ -29,6 +30,7 @@
   <script defer src="game.js"></script>
   <script defer src="updates.js"></script>
   <script defer src="scores.js"></script>
+  <script defer src="online.js"></script>
   <script defer src="player.js"></script>
   <script defer src="music.js"></script>
   <script defer src="cloud-data.js"></script>
@@ -103,6 +105,7 @@
         <div title="Точность"><svg><use href="#target"/></svg><span id="accuracy">100%</span></div>
       </div>
     </section>
+    <div id="raceBadge" hidden></div>
     <div class="katana timerStrip" id="weaponBar">
       <div id="timerWeapon" class="timerIcon" aria-hidden="true"></div>
       <div class="timeScale" aria-hidden="true"><div class="weaponTime"></div><div class="timeMarks"></div></div>
@@ -129,6 +132,7 @@
       <h2><svg hidden id="recordCup"><use href="#cup"/></svg><span id="roundTitle">Раунд завершён</span></h2>
       <div id="improvement" hidden></div>
       <div id="summary"></div>
+      <p id="raceResult" hidden role="status"></p>
       <div class="resultLinks"><button id="roundStats"></button><button id="roundRank"></button></div>
       <button class="primary" id="again">Ещё раз</button>
     </section>
@@ -140,6 +144,11 @@
         <button id="lag" title="Текст позже на 0,1 с (←)" aria-label="Текст позже">−</button>
         <button id="shift" title="Сбросить поправку">Текст 0,0 с</button>
         <button id="lead" title="Текст раньше на 0,1 с (→)" aria-label="Текст раньше">+</button>
+      </div>
+      <div id="practice" hidden>
+        <button id="loopA" title="Запомнить начало отрывка">A</button>
+        <button id="loopB" title="Повторять отрывок до этой позиции" disabled>B</button>
+        <button id="loopClear" hidden>Сбросить</button>
       </div>
       <button id="jump" hidden>Пропустить вступление</button>
       <button id="replay"><kbd>Tab</kbd> Заново</button>
@@ -190,10 +199,12 @@
         </section>
         <div id="markTools" hidden>
           <button id="listenTrack">Слушать</button>
+          <button id="backPreview" aria-label="Назад на 5 секунд" title="Назад на 5 секунд">−5</button>
           <div class="timeline">
             <svg id="previewWave" aria-hidden="true" preserveAspectRatio="none"><path/><path/></svg>
             <input id="seekTrack" type="range" min="0" value="0" step="0.01" aria-label="Позиция в песне">
           </div>
+          <button id="nextPreview" aria-label="Вперёд на 5 секунд" title="Вперёд на 5 секунд">+5</button>
           <output id="position">0:00</output>
         </div>
         <div class="mixer">
@@ -230,8 +241,8 @@
       <section class="wordsPane">
         <div class="lyricsHead">
           <label for="lyrics">Текст песни</label>
-          <input id="lyricsFile" type="file" accept=".txt,.lrc" hidden>
-          <button id="importLyrics">Открыть LRC / TXT</button>
+          <input id="lyricsFile" type="file" accept=".txt,.lrc,.srt,.vtt" hidden>
+          <button id="importLyrics" title="LRC, SRT, VTT или TXT">Открыть субтитры</button>
         </div>
         <textarea id="lyrics" maxlength="150000" spellcheck="false" placeholder="Здесь появятся слова песни. Можно вставить свой текст или открыть файл с метками времени."></textarea>
         <div class="wordTools">
@@ -359,12 +370,12 @@
         </section>
         <label id="screenOption" hidden>На весь экран · F11<input type="checkbox" id="fullScreen"></label>
         <p id="resolution" hidden></p>
-        <label>Словарь<select id="pack"><option value="mixed">Смешанный</option><option value="basic">Простые слова</option><option value="full">Расширенный</option></select></label>
+        <label>Словарь<select id="pack"><option value="common">Частые · 200</option><option value="mixed">Смешанный</option><option value="basic">Простые слова</option><option value="full">Расширенный</option></select></label>
         <label>Длина слов<select id="length"><option value="all">Любая</option><option value="short">До 4 букв</option><option value="medium">5–6 букв</option><option value="long">От 7 букв</option></select></label>
         <p id="counts"></p>
         <label>Удар на последней букве<input id="auto" type="checkbox"></label>
         <label>Подсказки клавиш<input id="hints" type="checkbox"></label>
-        <p>В смешанном словаре 4 из 5 слов простые. Таймер стартует с первой буквы. Чтобы вернуться к предыдущему слову, нажмите Backspace в начале следующего, пока не набрали его верно целиком.</p>
+        <p>В «Частых» 200 повседневных слов на язык. В смешанном словаре 4 из 5 слов простые. Таймер стартует с первой буквы. Чтобы вернуться к предыдущему слову, нажмите Backspace в начале следующего, пока не набрали его верно целиком.</p>
         <p>Tab или Esc начинает раунд заново. В настройках таймер приостановлен.</p>
       </section>
       <section id="profiles" hidden>
@@ -464,14 +475,28 @@
       <p class="profileNote">Средние показатели объединяют оба режима на время. В календаре учитываются и песни.</p>
     </section>
     <section id="boardPanel" hidden>
+    <div id="boardModes">
+      <button id="localBoard" aria-pressed="true">На устройстве</button>
+      <button id="globalBoard" aria-pressed="false">Онлайн</button>
+      <button id="reloadBoard" hidden>Обновить</button>
+    </div>
     <div class="boardFilter">
       <select id="boardLanguage" aria-label="Язык таблицы"><option value="ru">Русский</option><option value="en">English</option></select>
       <button class="numberFilter" id="boardNumbers" aria-pressed="false">123 Цифры</button>
       <div id="boardTime"><button>15</button><button>30</button><button>60</button></div>
     </div>
+    <div id="racePanel" hidden>
+      <div><strong id="raceTitle"></strong><p>Частые слова · Пробел для подтверждения · Без пауз</p></div>
+      <button id="startRace" class="primary">Соревноваться</button>
+    </div>
+    <p id="raceStatus" role="status" hidden></p>
     <table aria-label="Лучшие результаты"><thead><tr><th>№</th><th>Игрок</th><th>WPM</th><th>Точность</th><th>Слова</th></tr></thead><tbody id="ranking"></tbody></table>
     <p id="boardNote" role="status"></p>
-    <p class="boardHint">Топ-10 на этом устройстве. При равной скорости выше точность, затем число разрубленных слов.</p>
+    <div id="racePrivacy" hidden>
+      <p>Публичны ник, WPM, точность и число слов. В рейтинг идут только онлайн-раунды. Ник закрепляется за этим профилем на устройстве после первого результата. Ключ доступа хранится только здесь.</p>
+      <button id="removeRace">Удалить мои онлайн-результаты</button>
+    </div>
+    <p class="boardHint" id="localHint">Топ-10 на этом устройстве. При равной скорости выше точность, затем число разрубленных слов.</p>
     </section>
   </dialog>
 </body>

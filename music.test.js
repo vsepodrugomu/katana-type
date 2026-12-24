@@ -308,3 +308,30 @@ test("overview measures the audio of both channels and leaves samples intact",()
   assert.equal(view[880],1);
   assert.ok(Math.abs(samples[6000]-.4)<.001);
 });
+
+test("Russian SRT and English WebVTT keep cue stops, tags and pauses",()=>{
+  const data=parse("1\r\n00:00:02,100 --> 00:00:04,000\r\nПривет, мир!\r\n\r\n2\r\n00:00:08,100 --> 00:00:09,000\r\nЕщё",12000,{strip:true,lower:true});
+  assert.deepEqual(data.words,["привет","мир","ещё"]);
+  assert.equal(data.starts[0],2100);
+  assert.equal(data.ends[1],4000);
+  assert.equal(data.starts[2],8100);
+  assert.equal(data.ends.at(-1),9000);
+  const en=parse("WEBVTT\n\n00:03.250 --> 00:04.800 align:start\n<i>Two</i> steps",6000,{});
+  assert.deepEqual(en.words,["Two","steps"]);
+  assert.equal(en.starts[0],3250);assert.equal(en.ends[1],4800);
+});
+
+test("bilingual voice anchors match contractions and stressed vowels, keeping display text",()=>{
+  const words=parse("I’m going home don’t stop now",10000,{});
+  const said=parse("[00:01]I am\n[00:02]going home\n[00:04]do not\n[00:05]stop now",10000,{});
+  const aligned=SongSearch.align(words,said);
+  assert.equal(aligned.coverage,1);
+  assert.equal(aligned.starts[3],4000);
+  assert.equal(words.words[3],"don’t");
+  const ru=parse("Ещё один тёплый день",10000,{});
+  const heard=parse("[00:01]еще один теплый день",10000,{});
+  assert.equal(SongSearch.align(ru,heard).coverage,1);
+  assert.ok(SongSearch.voiceQuality(heard.words,"ru")>SongSearch.voiceQuality(heard.words,"en"));
+  assert.equal(SongSearch.languageHint("Love this city"),"en");
+  assert.equal(SongSearch.languageHint("Здравствуй мир"),"ru");
+});

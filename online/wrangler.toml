@@ -1,0 +1,15 @@
+name = "katana-type-scores"
+main = "worker.mjs"
+compatibility_date = "2026-03-01"
+workers_dev = true
+preview_urls = false
+
+[[d1_databases]]
+binding = "DB"
+database_name = "katana-type-scores"
+database_id = "5481c706-8b39-4795-b5b9-bb6f391d74dd"
+
+[[ratelimits]]
+name = "LIMIT"
+namespace_id = "1190"
+simple = { limit = 45, period = 60 }

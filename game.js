@@ -4,13 +4,12 @@ const $ = id => document.getElementById(id);
 const input = $("input");
 const words = $("words");
 const preferences = {
-  ...defaults, mixedAvailable:true, numbers:false, seconds: 30, lang: "ru", records: {}, player:"Игрок", boards:{}
+  ...defaults, frequentAvailable:true, numbers:false, seconds: 30, lang: "ru", records: {}, player:"Игрок", boards:{}
 };
 try {
   const saved=JSON.parse(localStorage.getItem("katana-type-v1"));
   Object.assign(preferences,saved);
-  // Earlier versions assigned "full" even when the player never chose a pack.
-  if (!saved?.mixedAvailable && saved?.pack==="full") preferences.pack="mixed";
+  if (!saved?.frequentAvailable && (saved?.pack==="mixed" || (!saved?.mixedAvailable && saved?.pack==="full"))) preferences.pack="common";
   if (saved && !("songCursor" in saved) && saved.typeface==="Dot") preferences.typeface=defaults.typeface;
 } catch { /* Local storage may be disabled for file URLs. */ }
 
@@ -30,38 +29,48 @@ function syncControls() {
   $("audio").setAttribute("aria-pressed", preferences.sounds);
   $("audio").title = preferences.sounds ? "Выключить звуковые эффекты" : "Включить звуковые эффекты";
   $("audio").querySelector("use").setAttribute("href", preferences.sounds ? "#sound" : "#mute");
-  $("cutHint").hidden = preferences.auto || finished;
-  for (const b of $("durations").children) b.setAttribute("aria-pressed", Number(b.textContent) === preferences.seconds);
+  $("cutHint").hidden = (!round?.ranked && preferences.auto) || finished;
+  for (const b of $("durations").children) b.setAttribute("aria-pressed", Number(b.textContent) === (round?.ranked ? round.duration/1000 : preferences.seconds));
   for (const b of $("languages").children) {
-    b.setAttribute("aria-pressed", b.lang === preferences.lang);
-    if (b.lang === preferences.lang) $("language").querySelector("span").textContent = b.textContent;
+    b.setAttribute("aria-pressed", b.lang === (round?.ranked ? round.lang : preferences.lang));
+    if (b.lang === (round?.ranked ? round.lang : preferences.lang)) $("language").querySelector("span").textContent = b.textContent;
   }
 }
 
-function reset(intro = false, song = null) {
+function reset(intro = false, song = null, race = null) {
   cancelAnimationFrame(timer);
   if (round?.song) stopTrack(round.song.audio, song);
   document.querySelectorAll(".strike").forEach(fx => fx.remove());
-  round = song ? new Lyrics.SongRound(song) :
+  round = song ? new Lyrics.SongRound(song) : race ? new Round(race.lang,race.seconds,false,"all","common") :
     new Round(preferences.lang, preferences.seconds, intro, preferences.length, preferences.pack, preferences.numbers);
+  if (race) {
+    round.ranked=race;
+    round.words=CommonWords.deal(CommonWords.lists[race.lang],race.seed);
+    setValue("raceBadge","Онлайн · "+race.name+" · "+race.seconds+" с · "+(race.lang==="ru"?"Русский":"English"));
+  }
+  $("raceBadge").hidden=!race;
+  $("raceResult").hidden=true;
+  setValue("again",race ? "К тренировке" : "Ещё раз");
+  $("numbers").hidden=!!race;
+  $("restart").querySelector("kbd").nextSibling.textContent=race ? " к тренировке" : " заново";
   document.body.classList.toggle("inSong", !!song);
   $("transport").hidden = $("nowPlaying").hidden = !song;
   $("roundRank").hidden = !!song;
-  round.player = preferences.player;
+  round.player = race?.player || preferences.player;
   finished = false;
   pausedAt = null;
   input.value = "";
   $("arena").hidden = false;
-  Arsenal.prepare(preferences.seconds);
+  Arsenal.prepare(race?.seconds || preferences.seconds);
   $("results").hidden = true;
   $("notice").textContent = "";
   $("remaining").hidden = true;
   $("durations").hidden = false;
-  $("durations").inert = false;
-  $("numbers").disabled = $("language").disabled = false;
+  $("durations").inert = !!race;
+  $("numbers").disabled = $("language").disabled = !!race;
   syncControls();
   words.classList.toggle("phrases",!!round.numbers);
-  words.lang = song ? "und" : preferences.lang;
+  words.lang = song ? "und" : round.lang;
   words.replaceChildren();
   addWords(0);
   current = words.querySelector(".word");
@@ -218,6 +227,10 @@ function finish(wpm, accuracy) {
   $("cutHint").hidden = true;
   if (round.song) stopTrack(round.song.audio);
   saveResult(wpm,accuracy);
+  if(round.ranked) {
+    setValue("roundRank","Общая таблица");
+    Online.finish(round);
+  }
   const cuts = round.song ? round.cuts + " / " + (round.words.length-round.firstWord) : round.cuts;
   $("notice").textContent = "";
   $("summary").replaceChildren();
@@ -258,14 +271,14 @@ function enter(char) {
   }
   if (!round.song) char = char.toLowerCase();
   if (char.length !== 1) return;
-  if (!round.song && /[a-zа-яё]/.test(char) && (preferences.lang === "ru") !== /[а-яё]/.test(char)) {
-    $("notice").textContent = preferences.lang === "ru" ? "Смените раскладку на русскую" : "Смените раскладку на английскую";
+  if (!round.song && /[a-zа-яё]/.test(char) && (round.lang === "ru") !== /[а-яё]/.test(char)) {
+    $("notice").textContent = round.lang === "ru" ? "Смените раскладку на русскую" : "Смените раскладку на английскую";
     return;
   }
   const ready = round.start === null;
   if (round.song && char !== " " && (round.song.lower ? char.toLowerCase() : char) === round.target[round.entry.length])
     Visuals.key(current.querySelectorAll(".glyph")[round.entry.length]);
-  const result = round.type(char, now, preferences.auto);
+  const result = round.type(char, now, !round.ranked && preferences.auto);
   if (ready && round.start !== null) {
     if (preferences.sounds) prepareSound();
     $("remaining").hidden = !round.song;
@@ -338,6 +351,7 @@ $("audio").onclick = () => {
 
 function showDialog(id) {
   if (round.song) pauseForDialog();
+  if(round.ranked && !finished) round.ranked.paused=true;
   pausedAt = performance.now();
   cancelAnimationFrame(timer);
   $(id).showModal();
@@ -361,10 +375,11 @@ for (const dialog of document.querySelectorAll("dialog")) {
     if (round.song) resumeAfterDialog();
     if (dialog.id === "options") {
       stopDemo();
-      if (round.start === null && (round.length !== preferences.length || round.pack !== preferences.pack)) reset();
+      if (!round.ranked && round.start === null && (round.length !== preferences.length || round.pack !== preferences.pack)) reset();
       alignRows();
       document.fonts.ready.then(alignRows);
     }
+    if (round.ranked?.paused && !finished) setValue("raceBadge","После паузы · Только локальный зачёт");
     if (round.start !== null && !finished) tick();
     focusTyping();
   };
