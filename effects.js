@@ -135,7 +135,7 @@ function strike(element, sparks) {
   const canvas = document.createElement("canvas");
   const w=canvas.width=Math.max(1,Math.round(rect.width*1.5*devicePixelRatio));
   const h=canvas.height=Math.max(1,Math.round(rect.height*1.6*devicePixelRatio));
-  const unit=Math.max(1,Math.round(devicePixelRatio*1.5));
+  const unit=devicePixelRatio;
   const ctx = canvas.getContext("2d");
   fx.append(canvas);
   (element.closest("dialog") || document.body).append(fx);
@@ -149,22 +149,30 @@ function strike(element, sparks) {
     const t = Math.max(0, now - start);
     if (!fx.isConnected || t > 380) return fx.remove();
     ctx.clearRect(0, 0, w, h);
-    const cutY = x => Math.round(h * (.5 - .16 * (x - .5)));
+    const cutY = x => h * (.5 - .16 * (x - .5));
     const from = Math.max(0, (t - 70) / 115);
     const to = Math.min(1, (t + 20) / 85);
-    for (let i = Math.floor(from*w); i < to*w; i+=unit) {
-      const y = cutY(i/w);
-      ctx.fillStyle = preferences.cut;
-      ctx.fillRect(i,y-unit,unit,3*unit);
-      ctx.fillStyle = preferences.blade;
-      ctx.fillRect(i,y,unit,unit);
+    if (to>from) {
+      const mid=(from+to)/2;
+      ctx.globalAlpha=1;
+      for (const [width,color] of [[5,preferences.cut],[2,preferences.blade]]) {
+        ctx.beginPath();
+        ctx.moveTo(w*from,cutY(from));
+        ctx.quadraticCurveTo(w*mid,cutY(mid)-width*unit,w*to,cutY(to));
+        ctx.quadraticCurveTo(w*mid,cutY(mid)+width*unit,w*from,cutY(from));
+        ctx.fillStyle=color;
+        ctx.fill();
+      }
     }
     for (const p of particles) {
       const age = (t - p.x*70) / 310;
       if (age < 0 || age > 1) continue;
       ctx.fillStyle = age < .3 ? preferences.spark : preferences.cut;
       ctx.globalAlpha = 1 - age;
-      ctx.fillRect(Math.round(w * (p.x + p.dx * age)), Math.round(cutY(p.x) + h * (p.dy * age + .16 * age**2)), p.size, p.size);
+      const x=w*(p.x+p.dx*age),y=cutY(p.x)+h*(p.dy*age+.16*age**2);
+      ctx.beginPath();
+      ctx.ellipse(x,y,p.size*1.7,p.size*.6,Math.atan2(h*p.dy,w*p.dx),0,2*Math.PI);
+      ctx.fill();
     }
     ctx.globalAlpha = 1;
     requestAnimationFrame(frame);

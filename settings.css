@@ -43,9 +43,9 @@ dialog,#languages {
   background:var(--background); display:flex; flex-direction:column; align-items:center;
   padding:12px 22px 10px; border:1px solid #39393e; border-radius:12px; margin:16px 0; flex:none; overflow:hidden;
 }
-#preview .katana { width:100%; margin:0; height:19px }
-#preview .handle { width:16%; height:9px; border-width:3px }
-#preview .blade { height:6px }
+#preview .katana { width:100%; margin:0; height:24px }
+#preview .handle { width:16%; height:13px }
+#preview .blade { height:16px }
 #preview .guard { width:5px }
 #sample { flex-wrap:nowrap; margin-top:5px; font-size:min(calc(29px * var(--size)), 6vw); line-height:1.75 }
 #sampleWord .typed:nth-child(2),#sampleWord .typed:nth-child(2)::after { animation-delay:160ms }

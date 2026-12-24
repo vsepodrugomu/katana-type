@@ -111,9 +111,16 @@ async function start() {
       if ($("results").hidden || !$("scores").open || !$("ranking").rows.length) return false;
       const row = $("ranking").rows[0];
       if (row.cells[1].textContent !== "Игрок" || row.cells[4].textContent !== "1") return false;
+      $("showProfile").click();
+      if ($("profilePanel").hidden || $("recordCup").hasAttribute("hidden") ||
+          $("dayCount").textContent!=="1" || $("averageWpm").textContent!=="2" ||
+          $("peakWpm").textContent!=="2" || !$("trend").querySelector("circle"))
+        throw Error("Profile after first game");
+      $("editPlayer").click();
       $("nickname").value = "Ронин";
       $("playerForm").requestSubmit();
-      if (preferences.player !== "Ронин") return false;
+      if (preferences.player !== "Ронин" || $("dayCount").textContent!=="0" ||
+          $("averageWpm").textContent!=="—") throw Error("Switch player");
       const closed = el => new Promise(resolve => el.addEventListener("close", resolve, {once:true}));
       const scoresClosed = closed($("scores"));
       $("scores").close();

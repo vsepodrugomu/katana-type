@@ -20,6 +20,7 @@
   <script defer src="link-voice.js"></script>
   <script defer src="vocal-filter.js"></script>
   <script defer src="leaderboard.js"></script>
+  <script defer src="profile.js"></script>
   <script defer src="effects.js"></script>
   <script defer src="visuals.js"></script>
   <script defer src="settings.js"></script>
@@ -34,6 +35,8 @@
   <canvas id="atmosphere" aria-hidden="true"></canvas>
   <svg xmlns="http://www.w3.org/2000/svg" class="icons" aria-hidden="true">
     <symbol id="note" viewBox="0 0 24 24"><path d="M9 17V5l12-2v12M9 9l12-2"/><ellipse cx="6" cy="17.5" rx="3" ry="2.5"/><ellipse cx="18" cy="15.5" rx="3" ry="2.5"/></symbol>
+    <symbol id="person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4.25"/><path d="M4 21a8 7 0 0 1 16 0"/></symbol>
+    <symbol id="flame" viewBox="0 0 24 24"><path d="M13 2c1 6-7 7-5 12q-3-1-3-4C-1 25 22 26 20 13c-.4-3-2-5-3-6q.4 3-2 4c1-5-1-8-2-9Z"/></symbol>
     <symbol id="cup" viewBox="0 0 24 24"><path d="M6 3h12v5a6 6 0 0 1-12 0zM6 5H2v1a6 6 0 0 0 5 6M18 5h4v1a6 6 0 0 1-5 6M12 14v4M7 21h10l-2-3H9z"/></symbol>
     <symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/></symbol>
     <symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9l6 6m0-6-6 6"/></symbol>
@@ -49,7 +52,8 @@
     <h1><img src="assets/keyboard.svg" alt="">KATANA<span>TYPE</span></h1>
     <nav aria-label="Меню">
       <button id="music" title="Печатать под песню" aria-label="Музыка"><svg><use href="#note"/></svg><span>Музыка</span></button>
-      <button id="records" title="Таблица лидеров и смена ника" aria-label="Таблица лидеров"><span id="player"></span><svg><use href="#cup"/></svg></button>
+      <button id="profile" title="Профиль игрока" aria-label="Профиль игрока"><svg><use href="#person"/></svg><span id="player"></span></button>
+      <button id="records" title="Таблица лидеров" aria-label="Таблица лидеров"><svg><use href="#cup"/></svg></button>
       <button id="audio" aria-label="Звук"><svg><use href="#sound"/></svg></button>
       <button id="settings" title="Настройки" aria-label="Настройки"><svg><use href="#gear"/></svg></button>
     </nav>
@@ -103,9 +107,10 @@
       <input id="input" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next" aria-label="Начните печатать слова">
     </section>
     <section id="results" hidden aria-live="polite">
-      <h2>Раунд завершён</h2>
+      <h2><svg hidden id="recordCup"><use href="#cup"/></svg><span id="roundTitle">Раунд завершён</span></h2>
+      <div id="improvement" hidden></div>
       <div id="summary"></div>
-      <button id="roundRank"></button>
+      <div class="resultLinks"><button id="roundStats"></button><button id="roundRank"></button></div>
       <button class="primary" id="again">Ещё раз</button>
     </section>
     <div id="notice" role="status"></div>
@@ -301,13 +306,53 @@
   </dialog>
   <dialog id="scores" aria-labelledby="scoreTitle">
     <form method="dialog"><button class="close" aria-label="Закрыть">×</button></form>
-    <h2 id="scoreTitle"><svg><use href="#cup"/></svg> Таблица лидеров</h2>
-    <form id="playerForm">
+    <h2 id="scoreTitle"><svg id="avatar"><use href="#person"/></svg><span id="profileNameText"></span>
+      <button id="editPlayer" aria-expanded="false" aria-controls="playerForm">Сменить игрока</button>
+    </h2>
+    <form id="playerForm" hidden>
       <label for="nickname">Ник</label>
       <input id="nickname" autocomplete="off" maxlength="16" spellcheck="false" required>
       <button>Сменить</button>
     </form>
     <p id="playerNote" role="status"></p>
+    <div class="scoreTabs">
+      <button id="showProfile" aria-controls="profilePanel">Профиль</button>
+      <button id="showBoard" aria-controls="boardPanel">Таблица лидеров</button>
+    </div>
+    <section id="profilePanel">
+      <div class="metrics">
+        <div><span>Дней подряд</span><strong><svg><use href="#flame"/></svg><b id="dayCount"></b></strong></div>
+        <div><span>Средний WPM</span><strong id="averageWpm"></strong></div>
+        <div><span>Пиковый WPM</span><strong id="peakWpm"></strong></div>
+        <div><span>Точность</span><strong id="meanAccuracy"></strong></div>
+      </div>
+      <div class="activityPanels">
+        <section>
+          <h3>Активность <small>16 недель</small></h3>
+          <div class="calendar">
+            <div class="dayLabels"><span>Пн</span><span>Ср</span><span>Пт</span><span>Вс</span></div>
+            <div id="days" aria-label="Завершённые раунды по дням"></div>
+          </div>
+          <div id="dayDetail"></div>
+        </section>
+        <section>
+          <h3>Скорость <small id="plotLabel"></small></h3>
+          <div id="trend"></div>
+          <div id="trendDetail"></div>
+        </section>
+      </div>
+      <div id="totals"></div>
+      <div class="profileTables">
+        <section><h3>Личные рекорды <small>WPM</small></h3>
+          <table><thead><tr><th>Время</th><th>Русский</th><th>English</th></tr></thead><tbody id="personal"></tbody></table>
+        </section>
+        <section><h3>Последние раунды</h3>
+          <table><thead><tr><th>Дата</th><th>Режим</th><th>WPM</th><th>Точность</th></tr></thead><tbody id="recent"></tbody></table>
+        </section>
+      </div>
+      <p class="profileNote">Скорость и точность учитывают раунды на время. Песни тоже продлевают серию дней.</p>
+    </section>
+    <section id="boardPanel" hidden>
     <div class="boardFilter">
       <select id="boardLanguage" aria-label="Язык таблицы"><option value="ru">Русский</option><option value="en">English</option></select>
       <div id="boardTime"><button>15</button><button>30</button><button>60</button></div>
@@ -315,9 +360,7 @@
     <table aria-label="Лучшие результаты"><thead><tr><th>№</th><th>Игрок</th><th>WPM</th><th>Точность</th><th>Слова</th></tr></thead><tbody id="ranking"></tbody></table>
     <p id="boardNote" role="status"></p>
     <p class="boardHint">Топ-10 на этом устройстве. При равной скорости выше точность, затем число разрубленных слов.</p>
-    <details id="history"><summary>Личные рекорды</summary>
-      <table><thead><tr><th>Время</th><th>Русский</th><th>English</th></tr></thead><tbody id="personal"></tbody></table>
-    </details>
+    </section>
   </dialog>
 </body>
 </html>

@@ -174,6 +174,7 @@ function tick() {
 }
 
 function finish(wpm, accuracy) {
+  if (finished) return;
   finished = true;
   cancelAnimationFrame(timer);
   document.querySelectorAll(".strike").forEach(fx => fx.remove());
@@ -187,8 +188,7 @@ function finish(wpm, accuracy) {
   $("language").disabled = false;
   $("cutHint").hidden = true;
   if (round.song) stopTrack(round.song.audio);
-  const record = !round.song && saveResult(wpm,accuracy);
-  $("results").querySelector("h2").textContent = round.song ? "Песня завершена" : record ? "Новый рекорд!" : "Раунд завершён";
+  saveResult(wpm,accuracy);
   const cuts = round.song ? round.cuts + " / " + round.words.length : round.cuts;
   $("notice").textContent = "";
   $("summary").replaceChildren();
