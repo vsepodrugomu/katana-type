@@ -2,11 +2,11 @@
 
 const Lyrics = (() => {
   const Base = typeof module !== "undefined" ? require("./round.js").TypingRound : TypingRound;
-  const stamp = /(\d{1,4}):([0-5]?\d(?:[.:]\d{1,3})?)/;
+  const stamp = /(\d{1,4}):([0-5]?\d(?:[.,:]\d{1,3})?)/;
   const square = new RegExp("\\[" + stamp.source + "\\]", "g");
   const inline = new RegExp("<" + stamp.source + ">");
   const token = new RegExp(inline.source + "|\\s+|[^\\s<]+|<","g");
-  const time = match => Math.round((Number(match[1]) * 60 + Number(match[2].replace(":", "."))) * 1000);
+  const time = match => Math.round((Number(match[1]) * 60 + Number(match[2].replace(/[,:]/, "."))) * 1000);
 
   function clean(text, {lower, strip}) {
     text = text.normalize().replace(/[\u200b-\u200f\ufeff]/g,"");
@@ -28,7 +28,8 @@ const Lyrics = (() => {
     for (const line of raw.split(/\r\n?|\n/)) {
       const shift = line.match(/^\s*\[offset:\s*([+-]?\d{1,8})\]/i);
       if (shift) offset = Number(shift[1]);
-      const text = line.replace(square,"").replace(/^\s*\[[^\]]+\]\s*$/, "").trim();
+      const text = line.replace(square,"").replace(/^\s*\[[^\]]+\]\s*$/, "")
+        .replace(/^\s*\[(?:куплет|припев|бридж|интро|аутро|verse|pre-chorus|chorus|bridge|intro|outro)[^\]]*\]\s*/i,"").trim();
       const anchors = Array.from(line.matchAll(square), time);
       if (inline.test(text)) {
         let at = anchors[0] ?? null, pending = null, word = "", list = [];
@@ -107,15 +108,44 @@ const Lyrics = (() => {
       super(song.words, song.audio.duration * 1000);
       this.song = song;
       this.start = 0;
+      this.from=0;
+      this.spent=0;
+      this.firstWord=0;
     }
 
     elapsed() {
       return this.song.audio.ended ? this.duration : Math.min(this.duration, this.song.audio.currentTime * 1000);
     }
 
-    get opens() { return this.song.starts[this.index] - 650; }
+    // The correction belongs to the lyrics. It must not move the playback clock or end a round early.
+    get offset() { return this.song.offset || 0; }
+    get opens() { return this.song.starts[this.index] - this.offset - 650; }
+
+    played() {
+      return this.spent+Math.max(0,this.elapsed()-this.from)/this.song.audio.playbackRate;
+    }
+    setRate(rate) {
+      if (this.song.audio.external || !Number.isFinite(rate) || rate<.5 || rate>1.5) return;
+      this.spent=this.played();
+      this.from=this.elapsed();
+      this.song.audio.playbackRate=this.song.rate=rate;
+    }
+    seek(seconds,skipBreak=false) {
+      if (!Number.isFinite(seconds)) return;
+      const at=Math.max(0,Math.min(seconds*1000,this.duration-1));
+      const spent=this.played();
+      this.song.audio.currentTime=at/1000;
+      this.spent=skipBreak ? spent : 0;
+      this.from=at;
+      if (skipBreak) return;
+      // A seek starts a fresh practice run, so replayed words can't count twice.
+      this.index=this.firstWord=Math.min(this.words.length-1,this.cue(at));
+      this.entry="";
+      this.hits=this.misses=this.credit=this.cuts=this.streak=this.best=0;
+    }
     // Audio and typing are separate cursors. A slow typist keeps their entry.
     cue(now=this.elapsed()) {
+      now+=this.offset;
       let first=0, last=this.words.length;
       while (first<last) {
         const mid=(first+last)>>>1;
@@ -143,7 +173,7 @@ const Lyrics = (() => {
     stats() {
       const data = super.stats();
       const pending=!data.left && this.exact ? this.entry.length : 0;
-      data.wpm = Math.round((this.credit+pending) * 12000 / Math.max(1000, this.elapsed() / this.song.audio.playbackRate));
+      data.wpm = Math.round((this.credit+pending) * 12000 / Math.max(1000, this.played()));
       return data;
     }
   }

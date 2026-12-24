@@ -36,8 +36,8 @@ dialog,#languages {
 #atmosphere { position:fixed }
 #preview { position:relative }
 #preview .katana,#sample { position:relative }
-.tabs button { color:#bfbfc8; background:#222227; padding:7px 0; clip-path:var(--cut) }
-.tabs button[aria-pressed=true] { color:#13080a; background:var(--red); font-weight:700 }
+.tabs button { color:#bfbfc8; padding:7px 0; border-radius:0; border-bottom:2px solid #303036 }
+.tabs button[aria-pressed=true] { color:#ff828c; border-color:var(--red); font-weight:600 }
 .tabs button:not([aria-pressed=true]):is(:hover,:focus-visible) { background:#39393e; color:white }
 #preview {
   background:var(--background); display:flex; flex-direction:column; align-items:center;

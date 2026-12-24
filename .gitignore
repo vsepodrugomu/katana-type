@@ -1,5 +1,9 @@
 /Katana-Type.zip
 /Katana-Server.zip
+/desktop/google-client.json
+google-desktop.json
+client_secret*.json
+google-session.bin
 /desktop/bin/
 /desktop/obj/
 /KatanaType.exe

@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="settings.css">
   <script defer src="vocabulary.js"></script>
   <script defer src="words.js"></script>
+  <script defer src="numbers.js"></script>
   <script defer src="round.js"></script>
   <script defer src="lyrics.js"></script>
   <script defer src="song-search.js"></script>
@@ -27,13 +28,17 @@
   <script defer src="game.js"></script>
   <script defer src="updates.js"></script>
   <script defer src="scores.js"></script>
+  <script defer src="player.js"></script>
   <script defer src="music.js"></script>
+  <script defer src="cloud-data.js"></script>
+  <script defer src="cloud.js"></script>
   <link rel="stylesheet" href="scores.css">
   <link rel="stylesheet" href="music.css">
 </head>
 <body>
   <canvas id="atmosphere" aria-hidden="true"></canvas>
   <svg xmlns="http://www.w3.org/2000/svg" class="icons" aria-hidden="true">
+    <symbol id="loadIcon" viewBox="0 0 24 24"><path d="M12 16V3M7 8l5-5 5 5M3 15v5h18v-5"/></symbol>
     <symbol id="note" viewBox="0 0 24 24"><path d="M9 17V5l12-2v12M9 9l12-2"/><ellipse cx="6" cy="17.5" rx="3" ry="2.5"/><ellipse cx="18" cy="15.5" rx="3" ry="2.5"/></symbol>
     <symbol id="person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4.25"/><path d="M4 21a8 7 0 0 1 16 0"/></symbol>
     <symbol id="flame" viewBox="0 0 24 24"><path d="M13 2c1 6-7 7-5 12q-3-1-3-4C-1 25 22 26 20 13c-.4-3-2-5-3-6q.4 3-2 4c1-5-1-8-2-9Z"/></symbol>
@@ -49,7 +54,9 @@
   </svg>
 
   <header>
-    <h1><img src="assets/keyboard.svg" alt="">KATANA<span>TYPE</span></h1>
+    <h1 aria-label="Katana Type">
+      <svg viewBox="0 0 42 36" aria-hidden="true"><path d="M7 3h7l-4 18-9 9zm10 21L39 0 27 6 0 35l12-5 4-4 7 7h11L22 20z"/></svg>katana<span>type</span>
+    </h1>
     <nav aria-label="Меню">
       <button id="music" title="Печатать под песню" aria-label="Музыка"><svg><use href="#note"/></svg><span>Музыка</span></button>
       <button id="profile" title="Профиль игрока" aria-label="Профиль игрока"><svg><use href="#person"/></svg><span id="player"></span></button>
@@ -63,7 +70,8 @@
     <section class="hud" aria-label="Параметры и показатели">
       <div id="nowPlaying" hidden>
         <button id="pause" aria-label="Пауза"><svg viewBox="0 0 16 16"><path d="M2 1h4v14H2zm8 0h4v14h-4z"/></svg></button>
-        <span id="trackName"></span><output id="songTime"></output>
+        <span id="trackName"></span>
+        <select id="liveRate" aria-label="Темп воспроизведения"></select>
         <label class="trackLevel" title="Громкость музыки"><svg><use href="#sound"/></svg>
           <input type="range" min="0" max="100" id="liveVolume" aria-label="Громкость трека">
           <output for="liveVolume"></output>
@@ -87,7 +95,7 @@
           <button lang="en">English</button>
         </div>
       </div>
-      <button id="numbers" aria-pressed="false" aria-label="Цифры между словами" title="Добавить числа между словами"><b>123</b><span>Цифры</span></button>
+      <button id="numbers" aria-pressed="false" aria-label="Фразы с числами" title="Печатать короткие фразы с числами"><b>123</b><span>Цифры</span></button>
       <div class="stats">
         <div title="Скорость в словах в минуту"><svg><use href="#bolt"/></svg><span id="speed">0</span> WPM</div>
         <div title="Точность"><svg><use href="#target"/></svg><span id="accuracy">100%</span></div>
@@ -96,6 +104,13 @@
     <div class="katana" aria-hidden="true">
       <div class="handle"></div><div class="guard"></div>
       <div class="blade"><div id="progress"></div></div>
+    </div>
+    <div id="timelineRow" hidden>
+      <div class="timeline">
+        <svg id="gameWave" aria-hidden="true" preserveAspectRatio="none"><path/><path/></svg>
+        <input id="liveSeek" type="range" min="0" value="0" step="0.05" aria-label="Перемотка, начать отсчёт заново" title="Перемотка начнёт новый отсчёт с выбранного места">
+      </div>
+      <output id="songTime"></output>
     </div>
     <div id="lyricCue" hidden>
       <svg><use href="#note"/></svg>
@@ -118,8 +133,11 @@
     <div id="transport" hidden>
       <button id="leave"><kbd>Esc</kbd> К словам</button>
       <button id="togglePause"><kbd>Enter</kbd> <span>Пауза</span></button>
-      <button id="lag" title="Сдвинуть текст назад на полсекунды" hidden>← −0,5 с</button>
-      <button id="lead" title="Сдвинуть текст вперёд на полсекунды" hidden>+0,5 с →</button>
+      <div id="correction" hidden>
+        <button id="lag" title="Текст позже на 0,1 с (←)" aria-label="Текст позже">−</button>
+        <button id="shift" title="Сбросить поправку">Текст 0,0 с</button>
+        <button id="lead" title="Текст раньше на 0,1 с (→)" aria-label="Текст раньше">+</button>
+      </div>
       <button id="jump" hidden>Пропустить вступление</button>
       <button id="replay"><kbd>Tab</kbd> Заново</button>
     </div>
@@ -144,68 +162,91 @@
 
   <dialog id="songSetup" aria-labelledby="songTitle">
     <form method="dialog"><button class="close" aria-label="Закрыть">×</button></form>
-    <h2 id="songTitle"><svg><use href="#note"/></svg> Печатать под музыку</h2>
+    <h2 id="songTitle"><svg><use href="#note"/></svg>Музыка</h2>
     <section id="geniusPanel" hidden>
       <div id="readerNav"><button id="backSong">← К песне</button><strong>Genius</strong>
       </div>
       <p id="readerHint"></p>
       <div id="readerBox"></div>
     </section>
-    <div id="sources">
-      <button id="fileMode" aria-pressed="true">Файл MP3</button>
-      <button id="urlMode" aria-pressed="false">Ссылка на песню</button>
-    </div>
-    <input id="mp3" type="file" accept=".mp3,audio/mpeg" hidden>
-    <button id="chooseTrack" type="button"><svg><use href="#note"/></svg><span>Выбрать MP3 или перетащить сюда</span><output id="trackLength"></output></button>
-    <section id="linkPanel" hidden>
-      <form id="openTrack"><input type="text" inputmode="url" required id="trackURL" placeholder="SoundCloud, Яндекс Музыка, VK или MP3" aria-label="Ссылка на трек" maxlength="2048" autocomplete="off"><button>Загрузить</button></form>
-      <p id="linkHelp" role="status">Вставьте ссылку на песню. Плеер откроется здесь.</p>
-      <p id="scanHint" hidden>Без меток игра один раз прослушает трек в фоне. Анализ идёт на компьютере, без микрофона.</p>
-      <div id="streamBox" hidden></div>
-    </section>
-    <label class="trackLevel">Громкость музыки
-      <input type="range" id="trackVolume" min="0" max="100"><output for="trackVolume"></output>
-    </label>
-    <p id="lyricStatus" role="status"></p>
-    <progress id="voiceProgress" aria-label="Распознавание вокала" max="100" hidden></progress>
-    <label class="online"><input type="checkbox" id="lookup">Искать текст и метки автоматически</label>
-    <label id="geniusOption" hidden><input type="checkbox" id="preferGenius">Брать слова с Genius, если доступны</label>
-    <p class="privacy">Для поиска в LRCLIB, Genius и Lyrics.ovh отправляем название и исполнителя.</p>
-    <div class="trackFields">
-      <input id="artist" maxlength="160" placeholder="Исполнитель" aria-label="Исполнитель">
-      <input id="title" maxlength="160" placeholder="Название песни" aria-label="Название песни">
-      <button id="searchLyrics">Найти текст</button>
-      <button id="genius" title="Загрузить слова с Genius и подобрать метки времени" hidden>Genius</button>
-    </div>
-    <div id="vocalTools" hidden>
-      <label>Вокал и метки<select id="vocalLanguage" aria-label="Распознавание вокала">
-        <option value="auto">Определить язык</option>
-        <option value="ru">Русский</option>
-        <option value="en">English</option>
-        <option value="off">Не распознавать</option>
-      </select></label>
-      <button id="recognize" disabled>Распознать вокал</button>
-    </div>
-    <label id="cleanLabel" hidden><input type="checkbox" id="cleanVoice">Приглушать инструменты при распознавании</label>
-    <div class="lyricsHead">
-      <label for="lyrics">Текст песни</label>
-      <input id="lyricsFile" type="file" accept=".txt,.lrc" hidden>
-      <button id="importLyrics">Открыть LRC / TXT</button>
-    </div>
-    <textarea id="lyrics" maxlength="150000" spellcheck="false" placeholder="Вставьте слова песни или текст с метками времени&#10;[00:12.50] Первая строка&#10;[00:16.00] Вторая строка"></textarea>
-    <div id="markTools" hidden>
-      <button id="listenTrack">Слушать</button>
-      <input id="seekTrack" type="range" min="0" value="0" step="0.01" aria-label="Позиция в песне">
-      <output id="position">0:00</output>
-      <button id="markLine" title="Поставить время в строке с курсором и перейти к следующей">Метка строки</button>
-    </div>
-    <div class="filters">
-      <label><input id="strip" type="checkbox">Убрать пунктуацию</label>
-      <label><input id="lower" type="checkbox">Только строчные буквы</label>
+    <div class="studio">
+      <section class="trackPane">
+        <div id="sources">
+          <button id="fileMode" aria-pressed="true">Файл MP3</button>
+          <button id="urlMode" aria-pressed="false">Ссылка</button>
+        </div>
+        <input id="mp3" type="file" accept=".mp3,audio/mpeg" hidden>
+        <button id="chooseTrack" type="button">
+          <svg><use href="#loadIcon"/></svg><span>Выбрать или перетащить MP3</span><output id="trackLength"></output>
+        </button>
+        <section id="linkPanel" hidden>
+          <form id="openTrack"><input type="text" inputmode="url" required id="trackURL" placeholder="Вставьте ссылку" aria-label="Ссылка на трек" maxlength="2048" autocomplete="off"><button>Открыть</button></form>
+          <p id="linkHelp" role="status">SoundCloud, Яндекс Музыка, VK или прямая ссылка на MP3.</p>
+          <p id="scanHint" hidden>Если меток нет, анализ занимает до полной длины трека.</p>
+          <div id="streamBox" hidden></div>
+        </section>
+        <div id="markTools" hidden>
+          <button id="listenTrack">Слушать</button>
+          <div class="timeline">
+            <svg id="previewWave" aria-hidden="true" preserveAspectRatio="none"><path/><path/></svg>
+            <input id="seekTrack" type="range" min="0" value="0" step="0.01" aria-label="Позиция в песне">
+          </div>
+          <output id="position">0:00</output>
+        </div>
+        <div class="mixer">
+          <label class="trackLevel" title="Громкость музыки"><svg><use href="#sound"/></svg>
+            <input type="range" aria-label="Громкость музыки" id="trackVolume" min="0" max="100"><output for="trackVolume"></output>
+          </label>
+          <label id="tempoLabel">Темп<select id="rate"><option value="0.5">0,5×</option><option value="0.65">0,65×</option><option value="0.75">0,75×</option><option value="0.85">0,85×</option><option value="0.9">0,9×</option><option value="1" selected>1×</option><option value="1.25">1,25×</option></select></label>
+        </div>
+        <div class="trackFields">
+          <input id="artist" maxlength="160" placeholder="Исполнитель" aria-label="Исполнитель">
+          <input id="title" maxlength="160" placeholder="Название песни" aria-label="Название песни">
+        </div>
+        <div class="searchActions">
+          <button id="searchLyrics">Найти текст</button>
+          <button id="genius" title="Загрузить слова с Genius и подобрать метки времени" hidden>Genius</button>
+        </div>
+        <div id="vocalTools" hidden>
+          <label>Язык<select id="vocalLanguage" aria-label="Распознавание вокала">
+            <option value="auto">Авто</option>
+            <option value="ru">Русский</option>
+            <option value="en">English</option>
+            <option value="off">Выкл.</option>
+          </select></label>
+          <button id="recognize" disabled>Распознать вокал</button>
+        </div>
+        <details id="lookupSettings">
+          <summary>Настроить поиск и распознавание</summary>
+          <label class="online"><input type="checkbox" id="lookup">Автопоиск текста и меток</label>
+          <label id="geniusOption" hidden><input type="checkbox" id="preferGenius">Предпочитать текст Genius</label>
+          <label id="cleanLabel" hidden><input type="checkbox" id="cleanVoice">Приглушать инструменты</label>
+        </details>
+        <p class="privacy">Для поиска в LRCLIB, Genius и Lyrics.ovh используем название и исполнителя. Вокал распознаётся на ПК.</p>
+      </section>
+      <section class="wordsPane">
+        <div class="lyricsHead">
+          <label for="lyrics">Текст песни</label>
+          <input id="lyricsFile" type="file" accept=".txt,.lrc" hidden>
+          <button id="importLyrics">Открыть LRC / TXT</button>
+        </div>
+        <textarea id="lyrics" maxlength="150000" spellcheck="false" placeholder="Здесь появятся слова песни. Можно вставить свой текст или открыть файл с метками времени."></textarea>
+        <div class="wordTools">
+          <output id="monitorCue"></output>
+          <button id="markLine" hidden title="Поставить время в строке с курсором и перейти к следующей">+ Метка строки</button>
+        </div>
+        <div class="filters">
+          <label><input id="strip" type="checkbox">Без пунктуации</label>
+          <label><input id="lower" type="checkbox">Только строчные</label>
+        </div>
+      </section>
     </div>
     <div class="songActions">
-      <label>Темп<select id="rate"><option value="0.5">0,5×</option><option value="0.75">0,75×</option><option value="1" selected>1×</option><option value="1.25">1,25×</option></select></label>
-      <span id="syncType"></span>
+      <div>
+        <span id="syncType"></span>
+        <p id="lyricStatus" role="status"></p>
+        <progress id="voiceProgress" aria-label="Распознавание вокала" max="100" hidden></progress>
+      </div>
       <button class="primary" id="startSong" disabled>Играть</button>
     </div>
   </dialog>
@@ -319,7 +360,34 @@
     <div class="scoreTabs">
       <button id="showProfile" aria-controls="profilePanel">Профиль</button>
       <button id="showBoard" aria-controls="boardPanel">Таблица лидеров</button>
+      <button id="showCloud" aria-controls="cloudPanel" hidden>Аккаунт</button>
     </div>
+    <section id="cloudPanel" hidden>
+      <div class="cloudCard">
+        <div class="cloudHeading">
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M7 18H6a5 5 0 0 1-.7-9.95A7 7 0 0 1 18.7 10a4 4 0 0 1-.7 8h-1M12 21V11m-4 4 4-4 4 4"/>
+          </svg>
+          <div><strong>Google Диск</strong><p id="cloudIdentity"></p></div>
+        </div>
+        <p id="cloudInfo"></p>
+        <p id="cloudState" role="status"></p>
+        <div id="cloudConflict" hidden>
+          <div><strong>На компьютере</strong><p id="cloudHere"></p></div>
+          <div><strong>На Диске</strong><p id="cloudThere"></p></div>
+        </div>
+        <div class="cloudActions">
+          <button id="cloudConfig" hidden>Выбрать JSON клиента</button>
+          <button id="cloudLogin" hidden>Войти через Google</button>
+          <button id="cloudCancel" hidden>Отменить вход</button>
+          <button id="cloudSync" hidden>Сверить</button>
+          <button id="cloudPush" hidden>Сохранить с ПК на Диск</button>
+          <button id="cloudPull" hidden>Загрузить с Диска</button>
+          <button id="cloudLogout" hidden>Выйти</button>
+        </div>
+      </div>
+      <p class="cloudPrivacy">Игра сохраняет ник, рекорды, статистику и календарь в закрытой папке приложения на Диске. Доступ к остальным файлам не нужен. При выходе обе копии прогресса сохранятся.</p>
+    </section>
     <section id="profilePanel">
       <div class="metrics">
         <div><span>Дней подряд</span><strong><svg><use href="#flame"/></svg><b id="dayCount"></b></strong></div>

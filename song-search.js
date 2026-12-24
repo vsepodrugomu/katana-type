@@ -5,11 +5,29 @@ const SongSearch = (() => {
     return value.normalize("NFKC").toLowerCase().replace(/ё/g,"е").replace(/[^\p{L}\p{N}]+/gu,"");
   }
   function clean(value) {
-    return value.replace(/^\s*\d{1,2}[. _-]+\s*(?=\p{L})/u,"")
+    return value.replace(/^\s*\d{1,2}(?:[._]|\s*-\s*)\s*(?=\p{L})/u,"")
       .replace(/\s*[\[(](?:official|audio|video|lyrics?|visuali[sz]er|клип|текст песни|премьера|feat\.?|ft\.?|prod\.?)[^\])]*[\])]/gi,"")
       .replace(/\s+(?:feat\.?|ft\.?|prod\.?)\s+.+$/i,"")
       .replace(/_/g," ").replace(/\s+/g," ").trim();
   }
+  function fileInfo(filename) {
+    const name=filename.replace(/\.mp3$/i,"").replace(/^\s*\d{1,2}(?:[._]|\s*-\s*|\s+(?=.+\s[-–—]\s))\s*(?=\p{L})/u,"")
+      .replace(/_/g," ").replace(/\s+/g," ").trim();
+    const parts=name.split(/\s+[-–—|]\s+/);
+    const artist=parts.length>1 ? parts.shift() : "";
+    const title=parts.join(" - ");
+    return {artist:artist.slice(0,160),title:(clean(title)||title).slice(0,160)};
+  }
+  function languageHint(text) {
+    const ru=(text.match(/[а-яё]/gi)||[]).length;
+    const en=(text.match(/[a-z]/gi)||[]).length;
+    const letters=(text.match(/\p{L}/gu)||[]).length;
+    if (letters<18) return "auto";
+    if (ru/letters>.85) return "ru";
+    if (en/letters>.85 && /\b(the|and|for|you|your|are|with|this|that|my|but|from)\b/i.test(text)) return "en";
+    return "auto";
+  }
+
   function ranked(rows,title,artist,duration) {
     const name=normalize(clean(title)), who=normalize(clean(artist));
     const matches=[];
@@ -24,10 +42,12 @@ const SongSearch = (() => {
       const synced=row.syncedLyrics?.trim();
       const value=synced || row.plainLyrics?.trim();
       if (!value || value.length>150000 || !/[\p{L}\p{N}]/u.test(value)) continue;
-      if (who && !sameArtist && delta>1) continue;
+      if ((who && !sameArtist) || !Number.isFinite(delta)) continue;
       const score=(sameArtist?15:0)+(synced?10:0)-delta;
       matches.push({score,value,source:"LRCLIB",artist:row.artistName,title:row.trackName,timed:!!synced});
     }
+    // A filename without an artist can point to several covers of the same length.
+    if (!who && new Set(matches.map(row=>normalize(row.artist))).size>1) return [];
     return matches.sort((a,b)=>b.score-a.score);
   }
   async function json(url,signal) {
@@ -75,6 +95,42 @@ const SongSearch = (() => {
     return {value,source:"Lyrics.ovh",artist:singer,title:track,timed:false};
   }
 
+  // A single typo is useful between reliable matches, but never evidence on its own.
+  function near(a,b) {
+    if (a.length>b.length) return near(b,a);
+    if (a.length<5 || b.length-a.length>1 || a[0]!==b[0]) return false;
+    let i=0;
+    while (i<a.length && a[i]===b[i]) i++;
+    return a.slice(i+Number(a.length===b.length))===b.slice(i+1);
+  }
+
+  function refine(pairs,a,b,heard) {
+    const points=[];
+    let i=0,j=0;
+    for (const [end,stop] of [...pairs,[a.length,b.length]]) {
+      // Only a bounded, unambiguous gap can gain secondary anchors.
+      const gap=[];
+      while (i<end && j<stop && gap.length<8) {
+        const start=heard.starts[j],finish=heard.ends[j];
+        if (i+1<end && a[i]+a[i+1]===b[j] && a[i] && a[i+1]) {
+          const mid=start+(finish-start)*a[i].length/b[j].length;
+          gap.push({i,j,start,end:mid},{i:i+1,j,start:mid,end:finish});
+          i+=2; j++;
+        } else if (j+1<stop && a[i]===b[j]+b[j+1] && b[j] && b[j+1] && heard.starts[j+1]-finish<500) {
+          gap.push({i,j:j+1,start,end:heard.ends[j+1]});
+          i++; j+=2;
+        } else if (near(a[i],b[j])) {
+          gap.push({i,j,start,end:finish});
+          i++; j++;
+        } else break;
+      }
+      if (i===end && j===stop) points.push(...gap);
+      if (end<a.length) points.push({i:end,j:stop,start:heard.starts[stop],end:heard.ends[stop]});
+      i=end+1; j=stop+1;
+    }
+    return points;
+  }
+
   // Weighted common subsequence. Long matching words anchor the original text
   // more reliably than isolated articles. Never replace lyrics with ASR output.
   function align(original,heard,minCoverage=.35) {
@@ -100,12 +156,13 @@ const SongSearch = (() => {
       else if (scores[p]===scores[p-1]) j--;
       else pairs.push([--i,--j]);
     }
-    const coverage=pairs.length/a.length;
-    if (pairs.length<3 || coverage<minCoverage || pairs.length/b.length<.25) return null;
-    if (pairs.length<a.length && !pairs.some(([i,j],k)=>i===pairs[k+1]?.[0]+1 && j===pairs[k+1]?.[1]+1))
+    if (pairs.length<2 || pairs.length/b.length<.25) return null;
+    const anchors=refine(pairs.reverse(),a,b,heard);
+    const coverage=anchors.length/a.length;
+    if (anchors.length<3 || coverage<minCoverage) return null;
+    if (anchors.length<a.length && !anchors.some(({i,j},k)=>i===anchors[k+1]?.i-1 && j===anchors[k+1]?.j-1))
       return null;
     const starts=original.starts.slice(),ends=original.ends.slice();
-    const anchors=pairs.reverse().map(([i,j])=>({i,j,start:heard.starts[j],end:heard.ends[j]}));
     // Infer a local singing pace without counting long instrumental breaks.
     const intervals=[];
     for (let k=1;k<anchors.length;k++) {
@@ -143,7 +200,7 @@ const SongSearch = (() => {
         stop>original.ends.at(-1)+.1 || (i && starts[i]<ends[i-1]-.1))) return null;
     return {starts,ends,timed:true,coverage};
   }
-  return {find,library,ranked,align,clean};
+  return {find,library,ranked,align,clean,fileInfo,languageHint};
 })();
 
 if (typeof module!=="undefined") module.exports=SongSearch;

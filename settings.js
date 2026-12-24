@@ -76,7 +76,10 @@ function sampleWords() {
   caret.className="caret";
   word.append(caret,word.dataset.text.slice(2));
   $("sampleNext").textContent = ru ? "ветер" : "wind";
-  $("counts").textContent = "Русский — " + wordPool("ru", preferences.length,preferences.pack).length.toLocaleString("ru") +
+  $("counts").textContent = preferences.numbers ?
+    "Фразы с числами · Русский — "+NumberPhrases.templates("ru",preferences.length,preferences.pack).length+
+      " / English — "+NumberPhrases.templates("en",preferences.length,preferences.pack).length :
+    "Русский — " + wordPool("ru", preferences.length,preferences.pack).length.toLocaleString("ru") +
     "  /  English — " + wordPool("en", preferences.length,preferences.pack).length.toLocaleString("ru");
   if (round.start !== null && !finished && (preferences.length !== round.length || preferences.pack !== round.pack))
     $("counts").textContent += ". Изменится со следующего раунда.";

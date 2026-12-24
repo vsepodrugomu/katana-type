@@ -21,7 +21,10 @@ function saveResult(wpm,accuracy) {
     const mode=(round.lang==="ru" ? "Русский" : "English")+" · "+seconds+" с"+(round.numbers ? " · Цифры" : "");
     setValue("improvement",mode+" · "+(previous ? previous+" → "+wpm+" WPM  (+"+(wpm-previous)+")" : "Первый результат"));
   }
-  if (PlayerStats.log(stats,round,wpm,accuracy,record)) save();
+  if (PlayerStats.log(stats,round,wpm,accuracy,record)) {
+    save();
+    window.playerCloud?.changed(name);
+  }
   const {streak}=PlayerStats.summary(stats);
   setValue("roundStats",name+" · "+(streak ? streak+" "+daysLabel(streak)+" подряд" : "Профиль"));
   $("recordCup").toggleAttribute("hidden",!record);
@@ -220,9 +223,12 @@ function updateBoard() {
 
 function scoreTab(profile) {
   $("profilePanel").hidden=!profile;
-  $("boardPanel").hidden=profile;
-  $("showProfile").setAttribute("aria-pressed",profile);
-  $("showBoard").setAttribute("aria-pressed",!profile);
+  $("boardPanel").hidden=profile!==false;
+  $("cloudPanel").hidden=profile!==null;
+  $("showProfile").setAttribute("aria-pressed",profile===true);
+  $("showBoard").setAttribute("aria-pressed",profile===false);
+  $("showCloud").setAttribute("aria-pressed",profile===null);
+  if (profile===null) window.playerCloud?.draw();
   $("scores").scrollTop=0;
   if (profile) showLatestDay();
 }
@@ -270,6 +276,7 @@ $("playerForm").onsubmit = event => {
   save();
   renderProfile();
   updateBoard();
+  window.playerCloud?.changed(name);
 };
 for (const id of ["personalNumbers","boardNumbers"]) $(id).onclick=()=>{
   scores.numbers=!scores.numbers;

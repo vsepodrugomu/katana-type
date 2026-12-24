@@ -54,6 +54,7 @@ async function start() {
   installStream(window);
   installDisplay(window);
   installUpdates(window,check);
+  require("./cloud.cjs").installCloud(window,check);
   let task;
   const cancel = () => { task?.cancel(); task = null; };
   page.on("destroyed",cancel);
@@ -111,6 +112,9 @@ async function start() {
       if ($("results").hidden || !$("scores").open || !$("ranking").rows.length) return false;
       const row = $("ranking").rows[0];
       if (row.cells[1].textContent !== "Игрок" || row.cells[4].textContent !== "1") return false;
+      $("showCloud").click();
+      if ($("cloudPanel").hidden || !$("boardPanel").hidden || !$("profilePanel").hidden ||
+          (await window.cloudAccount.action("status")).status?.configured!==false) throw Error("Account tab");
       $("showProfile").click();
       if ($("profilePanel").hidden || $("recordCup").hasAttribute("hidden") ||
           $("dayCount").textContent!=="1" || $("averageWpm").textContent!=="2" ||
@@ -130,7 +134,8 @@ async function start() {
       $("numbers").click();
       if (!round.numbers || !preferences.numbers) throw Error("Numbers toggle");
       const first=round.words.findIndex(w=>/^[0-9]/.test(w));
-      if (first<2 || first>4) throw Error("Numbers distribution");
+      if (first<2 || first>3 || !round.phraseStarts.has(first+2) ||
+          words.querySelector(".quantity")?.children.length!==2) throw Error("Numbers phrase");
       for (const text of round.words.slice(0,first+1)) {
         for (const c of text+" ") enter(c);
       }
@@ -218,6 +223,17 @@ async function start() {
       if (document.querySelector(".songMark")) throw Error("Cursor preference");
       for (const c of "мир ") enter(c);
       if (round.cuts !== 1 || round.target !== "ветер") return false;
+      if (!$("gameWave").querySelector("path").getAttribute("d")) throw Error("No waveform");
+      $("lead").click();
+      if (round.offset!==100) throw Error("Lyrics shift");
+      $("shift").click();
+      $("liveRate").value="0.75";
+      $("liveRate").dispatchEvent(new Event("change"));
+      if (round.song.audio.playbackRate!==.75 || round.offset!==0) throw Error("Live rate");
+      $("liveSeek").value=round.duration/1000*.8;
+      $("liveSeek").dispatchEvent(new Event("input"));
+      $("liveSeek").dispatchEvent(new Event("change"));
+      if (round.index!==1 || round.cuts || round.entry) throw Error("Practice seek");
       $("leave").click();
       return !round.song && draft.audio.paused &&
         JSON.parse(localStorage.getItem("katana-type-v1")).boards.ru30.length === 1;

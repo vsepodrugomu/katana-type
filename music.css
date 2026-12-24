@@ -12,8 +12,6 @@
 .trackLevel svg { width:19px; height:19px }
 .trackLevel output { min-width:4ch; text-align:right; font-variant-numeric:tabular-nums }
 .trackLevel input { width:clamp(64px,9vw,146px); min-width:0; cursor:pointer; accent-color:var(--red) }
-#songSetup .trackLevel { margin:12px 0 6px; color:#d5d5db }
-#songSetup .trackLevel input[type=range] { padding:0; margin:0 4px }
 @media (max-width:860px) {
   #nowPlaying .trackLevel output,#nowPlaying .trackLevel svg { display:none }
 }
@@ -23,11 +21,6 @@
   #cueLabel { display:none }
   #lyricCue,#cueLine { font-size:15px; gap:6px }
 }
-#sources,#openTrack { display:flex; align-items:center; gap:8px; margin-bottom:10px }
-#sources button { flex:1; padding:6px; background:#222227; clip-path:var(--cut); font-size:17px }
-#sources button[aria-pressed=true] { background:var(--red); color:#13080a }
-#linkPanel { background:#18181c; border-radius:12px; padding:12px }
-#linkPanel button { color:#ff828c; font-size:17px }
 #streamBox { margin-top:10px }
 #streamBox iframe,#streamBox audio { width:100%; display:block; border:0 }
 #streamBox iframe { height:128px }
@@ -41,84 +34,16 @@
   body:has(#playerDock iframe) :is(#transport,#lyricCue,#notice) { margin-block:2px }
 }
 #streamBox.native { height:clamp(128px,29vh,240px); background:#080808 }
-#songSetup.linkMode:has(#streamBox:not([hidden])) { padding-block:14px }
-#songSetup.linkMode #songTitle { margin-bottom:10px }
-#songSetup.linkMode .trackFields { margin:8px 0 }
-#songSetup.linkMode .filters { margin:8px 0 }
-#songSetup.linkMode .online { margin-top:7px }
-#songSetup.linkMode .songActions { padding-top:9px }
-#linkPanel #trackURL { width:0 }
-#songSetup #cleanLabel { font-size:17px; margin:4px 0 8px }
-#songSetup #linkHelp { overflow-wrap:anywhere }
 #songSetup.reading > :not(#geniusPanel) { display:none !important }
 #songSetup.reading { width:min(940px,94vw); overflow:hidden }
 #genius,#readerNav button { color:#ff828c; font-size:17px }
 #readerNav { display:flex; align-items:center; justify-content:space-between; gap:10px }
 #readerBox { height:calc(90dvh - 150px); background:#17171b; margin-top:10px }
-#songSetup.linkMode :is(#chooseTrack,#markTools,.songActions label) { display:none }
-#songSetup.linkMode #lyrics { height:clamp(72px,12vh,132px) }
-#songSetup.linkMode .songActions { justify-content:flex-end; gap:20px }
-#songSetup #vocalTools { margin-bottom:6px }
-@media (min-height:741px) and (max-height:850px) {
-  #songSetup #lyrics { height:106px }
-  #songSetup #songTitle { margin-bottom:12px }
-  #songSetup .filters { margin:10px 0 }
-  #songSetup #chooseTrack { min-height:46px; padding-block:6px }
-}
-#music svg, #songTitle svg, #chooseTrack svg, #pause { color:var(--red); flex:none }
-#songSetup {
-  width:min(740px,95vw); max-height:94dvh; padding:22px 26px;
-  background:#101013; border-color:#39393f; font-size:16px;
-  scrollbar-color:#55555d #202024;
-}
-#songTitle, #chooseTrack, .trackFields, .lyricsHead, .filters, .songActions, #songSetup label,
-#transport, #nowPlaying, #pause { display:flex; align-items:center; gap:10px }
-#songTitle { margin:0 40px 18px 0; font-size:26px; color:var(--paper) }
-#songSetup .close:hover, #songSetup button:not(.primary):hover { color:white }
-#chooseTrack {
-  width:100%; min-height:60px; padding:10px 16px; background:#212126;
-  border:2px dashed #4b4b55; justify-content:center;
-}
-#chooseTrack span, #trackName { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
-#chooseTrack:hover { border-color:var(--red) }
-#trackLength { color:var(--red); flex:none }
-#trackLength:empty { display:none }
-#songSetup label { padding:0; justify-content:start }
-#songSetup .online { margin-top:14px }
-#songSetup p { color:#b6b6be; margin:4px 0 0; overflow-wrap:anywhere; font-size:14px }
-#songSetup #lyricStatus { color:#ededf2 }
-#songSetup .privacy { margin-left:30px }
-.trackFields { margin:12px 0 }
-#vocalTools { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; gap:8px; flex-wrap:wrap }
-#songSetup #vocalLanguage { font:15px var(--ui); padding:5px 8px }
-#recognize { color:#ff828c; font-size:17px }
-#voiceProgress { display:block; accent-color:var(--red); width:100%; height:7px; margin:4px 0 }
-#songSetup :is(input:not([type=checkbox]),select,textarea), #searchLyrics {
-  color:var(--paper); border:1px solid #44444f; background:#1b1b20;
-  font:15px/1.5 Jet,monospace; padding:8px 10px; min-width:0;
-}
-#songSetup input:not([type=checkbox]) { flex:1 }
-#songSetup :is(input,textarea,select):focus-visible { outline:1px solid var(--red) }
-#songSetup input[type=checkbox] { margin:0; width:20px; height:20px; flex:none }
-#songSetup :is(#searchLyrics,#importLyrics) { font:inherit; color:#ff828c; flex:none; font-size:17px }
-#songSetup button:disabled { opacity:.45; cursor:default }
-.lyricsHead, .songActions { justify-content:space-between }
-#songSetup textarea { width:100%; resize:vertical; display:block; height:clamp(100px,18vh,210px); margin:7px 0; line-height:1.55 }
-#lyrics::placeholder,#songSetup input::placeholder { color:#9898a3 }
-#lyricStatus { min-height:1.4em }
-#markTools { display:flex; gap:12px; align-items:center; font-size:17px; margin-block:10px }
-#markTools button { color:#ff828c }
-#listenTrack { min-width:4.7em; text-align:left }
-#songSetup #seekTrack { flex:1; min-width:0; margin:0; padding:0; accent-color:var(--red); cursor:pointer }
-.filters { margin:16px 0; gap:24px; flex-wrap:wrap }
-.songActions { position:sticky; bottom:-12px; background:#101013; border-top:1px solid #303036; padding:12px 0; margin-bottom:-10px }
-#syncType { color:#c2c2cb; font-size:17px; text-align:center }
-#rate { cursor:pointer }
 .inSong :is(.timing,.language,footer) { display:none }
 #nowPlaying { gap:14px; min-width:0; color:var(--paper); flex:1 }
-#pause { width:1.5em; height:1.6em; justify-content:center; background:color-mix(in srgb,var(--red) 15%,transparent); clip-path:var(--cut) }
+#pause { display:flex; align-items:center; width:1.5em; height:1.6em; justify-content:center; background:color-mix(in srgb,var(--red) 15%,transparent); clip-path:var(--cut) }
 #songTime { font-size:.8em; white-space:nowrap; color:var(--muted) }
-#transport { justify-content:center; flex-wrap:wrap; gap:1.4em; margin-top:1em; color:var(--muted); font-size:16px }
+#transport { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:1.4em; margin-top:1em; color:var(--muted); font-size:16px }
 #transport button:hover, #jump { color:var(--red) }
 .inSong .active::before {
   content:""; position:absolute; bottom:.14em; left:0; width:100%; height:3px;
@@ -132,28 +57,148 @@
   #music span { display:none }
   #transport { gap:.8em; font-size:16px; flex-wrap:wrap }
 }
-@media (max-width:580px) {
-  #markTools { gap:6px; font-size:15px }
-  #songSetup { padding:16px; font-size:17px }
-  #songTitle { font-size:21px }
-  .trackFields, .songActions { flex-wrap:wrap }
-  #songSetup input:not([type=checkbox]) { flex-basis:40% }
-  #searchLyrics { width:100% }
-  .filters { gap:10px }
-  #syncType { width:100%; order:-1 }
-  #songSetup .primary { font-size:19px }
+
+/* Music editor */
+#songSetup {
+  --line:#2c2d31; --ink:#191a1d; --label:#c3c4ca; --muted:#9a9ba3;
+  width:min(990px,95vw); max-height:94dvh; padding:24px 30px 0;
+  background:#101113; border:1px solid #323337; border-radius:12px;
+  scrollbar-color:#4c4d51 #121316; font-size:15px;
 }
-@media (max-height:740px) {
-  #songSetup { padding-block:14px }
-  #songTitle, .trackFields, .filters { margin-block:6px }
-  #chooseTrack { min-height:40px; padding:5px 10px }
-  #songSetup .online { margin-top:8px }
-  #songSetup textarea { height:clamp(72px,14vh,100px) }
-  #markTools { margin-block:6px }
-  .songActions { padding-block:6px }
-  #songSetup:not(.linkMode) .filters { margin-block:3px }
-  #songSetup:not(.linkMode) textarea { height:clamp(60px,10vh,80px); margin-block:4px }
-  #songSetup #cleanLabel { margin-bottom:3px }
-  #songSetup .trackLevel { margin-block:6px 2px }
-  #songSetup #songTitle { margin-top:0 }
+#songTitle,.lyricsHead,#sources,#chooseTrack,#openTrack,.mixer,#vocalTools,.filters,
+.songActions,#markTools,.searchActions,.wordTools,#songSetup label,#timelineRow,#correction {
+  display:flex; align-items:center; gap:10px;
+}
+#songTitle { font:600 24px/1.2 var(--ui); color:var(--paper); margin:0 40px 18px 0 }
+#songTitle svg,#music svg { color:var(--red) }
+#songSetup label { padding:0; justify-content:start; color:var(--label); gap:8px }
+#songSetup :where(input[type=text],input:not([type]),textarea,select) {
+  font:inherit; padding:8px 11px; background:var(--ink); color:var(--paper);
+  border:1px solid #343539; border-radius:5px; width:100%; min-width:0;
+}
+#songSetup input::placeholder,#songSetup textarea::placeholder { color:#94959e }
+#songSetup :is(input,textarea,select):focus-visible { outline:1px solid var(--red); outline-offset:0 }
+#songSetup select,#liveRate { width:auto; padding:4px 7px; cursor:pointer }
+#songSetup #vocalLanguage { min-width:85px; max-width:110px }
+#songSetup #vocalTools label { white-space:nowrap }
+#songSetup #vocalTools { gap:8px; font-size:14px }
+#songSetup input[type=checkbox] { width:16px; height:16px; margin:0; flex:none }
+#songSetup p { color:var(--muted); font-size:14px; margin:6px 0 0; overflow-wrap:anywhere }
+#songSetup button:disabled { opacity:.48; cursor:default }
+#songSetup button:not(.primary):not(:disabled):hover { color:white }
+.studio { display:grid; grid-template-columns:minmax(315px,.92fr) minmax(0,1.08fr); gap:26px }
+.trackPane,.wordsPane { min-width:0 }
+.wordsPane { border-left:1px solid var(--line); padding-left:26px; display:flex; flex-direction:column }
+#sources,.lyricsHead { height:36px; margin-bottom:13px }
+#sources { gap:24px; border-bottom:1px solid var(--line) }
+#sources button { height:100%; color:var(--muted); font-weight:500; border-bottom:2px solid transparent; border-radius:0 }
+#sources button[aria-pressed=true] { border-color:var(--red); color:var(--paper) }
+#chooseTrack {
+  background:#18191c; border:1px dashed #505159; border-radius:6px; padding:12px; min-height:84px;
+  width:100%; color:#dddde1; justify-content:center;
+}
+#chooseTrack svg { flex:none; color:var(--red); width:19px }
+#chooseTrack span,#trackName,#monitorCue { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+#chooseTrack:hover { border-color:var(--red) }
+#songSetup.loaded #chooseTrack { min-height:38px; padding:8px 10px; justify-content:start; border-style:solid; border-color:var(--line) }
+#trackLength,#position { font:13px Jet,monospace; color:#bfbfc4; flex:none }
+#trackLength { margin-left:auto }
+#trackLength:empty { display:none }
+.linkMode :is(#chooseTrack,#markTools,#tempoLabel) { display:none }
+#openTrack input { flex:1 }
+#linkPanel button,#importLyrics,#markLine,#listenTrack,#genius { color:#ff828b; white-space:nowrap }
+#markTools { margin-top:6px }
+#listenTrack { min-width:68px; text-align:left }
+#songSetup .mixer { justify-content:space-between; margin-block:14px; flex-wrap:wrap }
+#songSetup .trackLevel { flex:1 }
+#songSetup .trackLevel input { width:min(50%,152px); padding:0 }
+.trackFields { display:grid; gap:8px; grid-template-columns:repeat(2,minmax(0,1fr)) }
+.searchActions,#vocalTools { justify-content:space-between; margin:10px 0; flex-wrap:wrap }
+#searchLyrics,#recognize { color:#f6f6f7; background:#28292e; padding:7px 14px; border-radius:5px; font-size:14px; font-weight:500 }
+#songSetup :is(#searchLyrics,#recognize):not(:disabled):hover { background:#393a3e }
+#vocalTools { border-top:1px solid var(--line); padding-top:14px }
+#lookupSettings { color:#c6c6cb; margin-top:16px; font-size:14px }
+#lookupSettings summary { cursor:pointer; padding-block:5px }
+#lookupSettings label { margin-top:10px }
+#songSetup .privacy,#songSetup #scanHint { font-size:13px; margin-top:9px }
+.lyricsHead,.wordTools { justify-content:space-between }
+#songSetup .lyricsHead label { color:#f7f7fa; font-weight:600; font-size:17px }
+#songSetup textarea { flex:1; min-height:180px; resize:vertical; padding:15px; font:15px/1.65 Jet,monospace; background:#141517 }
+.wordTools { margin:8px 0; font-size:14px }
+#monitorCue { color:var(--muted) }
+.filters { margin-top:8px; flex-wrap:wrap; gap:10px 20px; font-size:14px }
+.songActions {
+  position:sticky; bottom:0; z-index:1; justify-content:space-between; padding:16px 0 20px;
+  border-top:1px solid var(--line); margin-top:20px; background:#101113;
+}
+.songActions>div { flex:1; min-width:0 }
+#syncType { font-size:15px; font-weight:500 }
+#songSetup #lyricStatus { margin:0; color:#babac2 }
+#syncType:not(:empty)+#lyricStatus { margin-top:3px }
+#voiceProgress { display:block; accent-color:var(--red); width:100%; height:5px; margin-top:8px }
+#startSong { font-size:16px; min-width:136px; padding:11px 20px }
+#startSong:disabled { background:#2a2b30; color:#aeafb9; opacity:1 }
+#startSong:not(:disabled):hover { filter:brightness(1.12) }
+/* Track position and live controls */
+#liveRate { font:14px Jet,monospace; border:0; background:transparent; color:var(--paper) }
+#liveRate option { background:var(--background,#000) }
+#timelineRow { margin:12px 0 14px; gap:18px }
+.timeline { flex:1; height:38px; position:relative; min-width:0; --played:0% }
+.timeline svg { fill:none; stroke:var(--muted); stroke-width:2 }
+.timeline svg path+path { stroke:var(--red); clip-path:inset(0 calc(100% - var(--played)) 0 0) }
+.timeline svg,.timeline input { position:absolute; inset:0; width:100%; height:100%; margin:0; padding:0 }
+.timeline input { cursor:pointer; opacity:0 }
+.timeline:has(:focus-visible) { outline:1px solid var(--red); outline-offset:2px }
+.timeline:before { position:absolute; content:""; pointer-events:none; z-index:1 }
+.timeline:before { top:0; bottom:0; width:2px; left:var(--played); background:var(--red) }
+.timeline:has(input:hover)::after {
+  content:attr(data-hint); pointer-events:none; position:absolute; bottom:100%; z-index:2;
+  left:clamp(50px,var(--at),100% - 50px); transform:translateX(-50%); padding:3px 7px;
+  background:#26272b; border-radius:4px; white-space:nowrap; color:#f8f8fa; font:13px Jet,monospace;
+}
+#songTime { font:14px Jet,monospace; font-variant-numeric:tabular-nums }
+.inSong main>.katana { display:none }
+#nowPlaying #pause { color:var(--on-accent); background:var(--red); width:34px; height:34px; border-radius:50%; clip-path:none; flex:none }
+#pause svg { width:14px; height:14px }
+#trackName { font-size:17px; font-weight:600 }
+#correction { gap:2px }
+#correction button { padding:3px 6px; font-variant-numeric:tabular-nums }
+#lag,#lead { font-size:20px }
+#shift { font-size:14px }
+.inSong #notice { color:var(--muted); font-size:16px }
+@media (max-width:820px) {
+  #songSetup { padding:16px 18px 0 }
+  #songSetup #recognize { padding-inline:8px }
+  #songSetup #vocalTools label { font-size:0; gap:0 }
+  #songSetup #vocalLanguage { font-size:14px }
+  .studio { gap:15px }
+  .wordsPane { padding-left:15px }
+  #nowPlaying { gap:8px }
+  #transport { gap:8px 14px; font-size:14px }
+  #trackName { font-size:15px }
+}
+@media (max-width:720px) {
+  .studio { display:block }
+  .wordsPane { padding:0; border:none; margin-top:16px }
+  #songSetup textarea { min-height:140px }
+  #songSetup .songActions { padding:10px 0; margin-top:12px }
+  #startSong { min-width:90px; padding:10px 14px }
+  #songSetup #lyricStatus { font-size:13px }
+  #timelineRow { gap:10px }
+  #songTime { font-size:12px }
+  #nowPlaying { flex-basis:100% }
+  .inSong .stats { width:100%; justify-content:space-between }
+}
+@media (max-height:700px) {
+  #songSetup { padding-top:14px }
+  #songTitle { margin-bottom:9px; font-size:21px }
+  .songActions { padding:10px 0; margin-top:12px }
+  #songSetup .mixer,#vocalTools,#lookupSettings { margin:9px 0 }
+  #songSetup #chooseTrack { min-height:58px }
+  .trackFields input { font-size:14px }
+  #songSetup .privacy { font-size:12px }
+  #songSetup.loaded #chooseTrack { min-height:34px; padding-block:5px }
+  #timelineRow { margin:5px 0 }
+  .timeline { height:28px }
+  .inSong #lyricCue,.inSong #notice,.inSong #transport { margin:3px 0 }
 }

@@ -135,3 +135,58 @@ test("only exact numbers earn credit, on space or at the deadline",()=>{
   assert.equal(round.type(" ",500),"cut");
   assert.equal(round.credit,digits.length+1);
 });
+
+const NumberPhrases=require("./numbers.js");
+test("quantity forms include teens, compound numbers, English irregulars and abbreviations",()=>{
+  const forms=["день","дня","дней"];
+  for (const n of [1,21,101,1001]) assert.equal(NumberPhrases.noun("ru",n,forms),"день");
+  for (const n of [2,3,4,22,103,2024]) assert.equal(NumberPhrases.noun("ru",n,forms),"дня");
+  for (const n of [0,5,11,12,13,14,111,1012,9999]) assert.equal(NumberPhrases.noun("ru",n,forms),"дней");
+  assert.equal(NumberPhrases.noun("ru",21,["минуту","минуты","минут"]),"минуту");
+  assert.equal(NumberPhrases.noun("en",1,["mouse","mice"]),"mouse");
+  assert.equal(NumberPhrases.noun("en",21,["mouse","mice"]),"mice");
+  assert.equal(NumberPhrases.noun("ru",31,["км"]),"км");
+});
+
+for(const lang of ["ru","en"]) {
+  test(lang+" number phrases draw complete contexts without replacement and respect all filters",()=>{
+    for (const length of ["all","short","medium","long"]) {
+      for (const pack of ["basic","full"]) {
+        const templates=NumberPhrases.templates(lang,length,pack);
+        assert.ok(templates.length>=4);
+        const generate=NumberPhrases.generator(lang,length,pack);
+        const seen=new Set();
+        for (let i=0;i<templates.length;i++) {
+          const line=generate();
+          const lead=line.slice(0,-2).join(" ");
+          const count=Number(line.at(-2));
+          const item=templates.find(t=>t.lead.join(" ")===lead &&
+            NumberPhrases.noun(lang,count,t.units)===line.at(-1));
+          assert.ok(item,line.join(" "));
+          assert.ok(!seen.has(item));
+          seen.add(item);
+          assert.ok(count>=item.min && count<=item.max && Number.isInteger(count));
+          for (const w of [...line.slice(0,-2),line.at(-1)]) {
+            assert.match(w,lang==="ru" ? /^[а-яё]+$/ : /^[a-z]+$/);
+            if (length==="short") assert.ok(w.length<=4);
+            if (length==="medium") assert.ok([5,6].includes(w.length));
+            if (length==="long") assert.ok(w.length>=7);
+          }
+        }
+      }
+    }
+  });
+  test(lang+" phrase boundaries and quantities survive rapid typing and replenishment",()=>{
+    const r=new Round(lang,60,false,"all","full",true);
+    for(let i=0;i<160;i++) {
+      const start=r.index;
+      assert.ok(r.phraseStarts.has(start));
+      const next=r.words.findIndex((w,j)=>j>start && r.phraseStarts.has(j));
+      assert.ok(next-start===4 || next-start===5);
+      assert.match(r.words[next-2],/^[0-9]{1,4}$/);
+      for(const token of r.words.slice(start,next))
+        for(const c of token+" ") r.type(c,i,false);
+      assert.equal(r.cuts,next);
+    }
+  });
+}

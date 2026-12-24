@@ -232,3 +232,79 @@ test("MP3 ID3v2.4 prefers synchronised lyrics over plain text", async () => {
   assert.deepEqual(result.starts,[1000,2000]);
   assert.deepEqual(result.words,["Sun","Moon"]);
 });
+
+test("filenames, old Cyrillic ID3v1 tags and accents preserve the right identity",async()=>{
+  assert.deepEqual(SongSearch.fileInfo("01 - Группа_-_50 лет (Official Video).mp3"),
+    {artist:"Группа",title:"50 лет"});
+  assert.deepEqual(SongSearch.fileInfo("03. Singer — Sky [Lyrics].MP3"),{artist:"Singer",title:"Sky"});
+  const bytes=new Uint8Array(128);
+  bytes.set([84,65,71,194,229,242,229,240]); // Ветер in Windows-1251
+  bytes.set([67,97,102,233],33);
+  assert.deepEqual(await MP3.read(new Blob([bytes])),{title:"Ветер",artist:"Café"});
+});
+test("reject one-second wrong artists and ambiguous covers",()=>{
+  const rows=["Blue","Green"].map(artistName=>({artistName,trackName:"Run",duration:50,syncedLyrics:"[00:05]run"}));
+  assert.deepEqual(SongSearch.ranked(rows,"Run","Red",50),[]);
+  assert.deepEqual(SongSearch.ranked(rows,"Run","",50),[]);
+  assert.equal(SongSearch.ranked(rows,"Run","Green",50)[0].artist,"Green");
+});
+test("metadata, comma timestamps and language hints",()=>{
+  const data=parse("[00:05,100][Куплет 2] Снова летний ветер шумит",12000,{});
+  assert.equal(data.starts[0],5100);
+  assert.equal(data.words[0],"Снова");
+  assert.equal(SongSearch.languageHint(data.words.join(" ")),"ru");
+  assert.equal(SongSearch.languageHint("the microphone is on the table"),"en");
+  assert.equal(SongSearch.languageHint("Felicidades a todos los participantes"),"auto");
+  assert.equal(SongSearch.languageHint("Привет world"),"auto");
+});
+test("secondary vocal anchors resolve joined, split and misspelled words without replacing text",()=>{
+  const data=parse("снова где-то ветер северный в пути",16000,{});
+  const heard=parse("[00:01]снова\n[00:02]где\n[00:02.5]то\n[00:03]ветер\n[00:07]северныйй\n[00:08]впути\n[00:10]",16000,{});
+  const aligned=SongSearch.align(data,heard);
+  assert.equal(aligned.coverage,1);
+  assert.deepEqual(aligned.starts,[1000,2000,3000,7000,8000,8400]);
+  assert.equal(data.words[1],"где-то");
+  assert.equal(SongSearch.align(data,parse("[00:01]снова гроза вечер совсем иное утро",16000,{})),null);
+});
+test("changing tempo does not retroactively change WPM and offset never shifts track duration",()=>{
+  const audio={duration:20,currentTime:0,playbackRate:1};
+  const r=new SongRound({audio,...parse("[00:00]hello\n[00:06]world",20000,{})});
+  for (const c of "hello") r.type(c,0,true);
+  audio.currentTime=5;
+  assert.equal(r.stats().wpm,12);
+  r.setRate(.5);
+  assert.equal(r.stats().wpm,12);
+  r.song.offset=1500;
+  assert.equal(r.cue(),1);
+  assert.equal(r.stats().left,15000);
+  audio.currentTime=7.5;
+  assert.equal(r.stats().wpm,6);
+  audio.currentTime=19;
+  assert.equal(r.stats().left,1000);
+});
+test("manual seek starts a new practice segment but skip-break keeps completed words",()=>{
+  const audio={duration:20,currentTime:0,playbackRate:1};
+  const r=new SongRound({audio,...parse("[00:00]a\n[00:01]\n[00:12]b\n[00:16]c",20000,{})});
+  r.type("a",0,true);
+  audio.currentTime=1;
+  r.seek(11,true);
+  assert.equal(r.cuts,1);
+  assert.equal(r.played(),1000);
+  r.seek(17);
+  assert.equal(r.target,"c");
+  assert.equal(r.cuts,0);
+  assert.equal(r.hits,0);
+  r.seek(0);
+  assert.equal(r.target,"a");
+  assert.equal(r.firstWord,0);
+});
+test("overview measures the audio of both channels and leaves samples intact",()=>{
+  const {peaks}=require("./player.js");
+  const samples=new Float32Array(9600);
+  samples.fill(.4,4800);
+  const view=peaks(new Float32Array(9600),samples);
+  assert.equal(view.length,960);
+  assert.equal(view[50],0);
+  assert.equal(view[880],1);
+  assert.ok(Math.abs(samples[6000]-.4)<.001);
+});

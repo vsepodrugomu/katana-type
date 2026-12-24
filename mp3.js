@@ -27,7 +27,7 @@ const MP3 = (() => {
         if (bytes[0] === 254 && bytes[1] === 255) encoding = "utf-16be";
         if (bytes[0] === 255 && bytes[1] === 254) encoding = "utf-16le";
       }
-      return new TextDecoder(encoding).decode(bytes);
+      return data[0]===0 ? legacyText(bytes) : new TextDecoder(encoding).decode(bytes);
     }
     if (id === "SYLT") {
       // Timestamp format 2 uses milliseconds. Format 1 counts MPEG frames.
@@ -53,7 +53,25 @@ const MP3 = (() => {
     return field().trim();
   }
 
+  // Some older files only carry the 128-byte ID3v1 footer. A run of accented
+  // Western letters is also how Cyrillic Windows-1251 looks in Latin-1.
+  function legacyText(bytes) {
+    const western=new TextDecoder("windows-1252").decode(bytes);
+    if (!/[À-ÿ]{3}/.test(western)) return western;
+    const cyrillic=new TextDecoder("windows-1251").decode(bytes);
+    return /[а-яё]{3}/i.test(cyrillic) ? cyrillic : western;
+  }
   async function read(file) {
+    const tags=await readV2(file);
+    if (tags.artist && tags.title || file.size<128) return tags;
+    const footer=new Uint8Array(await file.slice(-128).arrayBuffer());
+    if (String.fromCharCode(...footer.subarray(0,3))!=="TAG") return tags;
+    const field=start=>legacyText(footer.subarray(start,start+30)).split("\0")[0].trim();
+    if (!tags.title && field(3)) tags.title=field(3);
+    if (!tags.artist && field(33)) tags.artist=field(33);
+    return tags;
+  }
+  async function readV2(file) {
     const tags = {};
     const header = new Uint8Array(await file.slice(0,10).arrayBuffer());
     const version = header[3];

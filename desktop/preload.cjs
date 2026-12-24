@@ -1,6 +1,10 @@
 "use strict";
 const {contextBridge, ipcRenderer} = require("electron");
 
+contextBridge.exposeInMainWorld("cloudAccount",{
+  action:(name,payload)=>ipcRenderer.invoke("cloud:action",name,payload)
+});
+
 contextBridge.exposeInMainWorld("gameUpdates",{
   action:name=>ipcRenderer.invoke("update:action",name),
   listen:callback=>{ ipcRenderer.on("update:state",(_,state)=>callback(state)); }

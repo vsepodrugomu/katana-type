@@ -56,10 +56,11 @@ function reset(intro = false, song = null) {
   $("durations").hidden = false;
   $("numbers").disabled = $("language").disabled = false;
   syncControls();
+  words.classList.toggle("phrases",!!round.numbers);
   words.lang = song ? "und" : preferences.lang;
   words.replaceChildren();
   addWords(0);
-  current = words.firstElementChild;
+  current = words.querySelector(".word");
   if (song) startTrack(song);
   paintEntry();
   refresh();
@@ -72,14 +73,32 @@ function focusTyping() {
 
 function addWords(first) {
   const batch = document.createDocumentFragment();
-  let index=first;
-  for (const text of round.words.slice(first, first + 60)) {
+  let container=batch;
+  for (let i=first;i<round.words.length;i++) {
+    const start=round.phraseStarts?.has(i);
+    if (i>=first+60 && (!round.numbers || start)) break;
+    if (start) {
+      container=document.createElement("div");
+      container.className="numberPhrase";
+      container.lang=round.lang;
+      batch.append(container);
+    }
+    const text=round.words[i];
     const span = document.createElement("span");
     span.className = "word";
-    if (round.song) span.dataset.index=index++;
+    if (round.song) span.dataset.index=i;
     if (round.song) span.lang = /[а-яё]/i.test(text) ? "ru" : "en";
+    if (round.numbers && /^[0-9]/.test(text)) {
+      // Keep the number next to its noun when wrapping a phrase.
+      span.lang="en";
+      const quantity=document.createElement("span");
+      quantity.lang=round.lang;
+      quantity.className="quantity";
+      container.append(quantity);
+      container=quantity;
+    }
     span.dataset.text = span.textContent = text;
-    batch.append(span);
+    container.append(span);
   }
   words.append(batch);
 }
@@ -131,24 +150,29 @@ function paintEntry() {
 
 function alignRows() {
   if (finished || !current) return;
-  let count = 0;
-  let item = words.firstElementChild;
+  const items=round.numbers ? words.querySelectorAll(".word") : words.children;
   // Keep the preceding line visible so a strike never covers the next word.
   const top = current.offsetTop - current.offsetHeight - 1;
-  while (item && item.offsetTop < top) {
-    count++;
-    item = item.nextElementSibling;
-  }
+  let count=0;
+  while (count<items.length && items[count].offsetTop<top) count++;
   if (count) {
     const before = current.offsetTop;
-    while (count-- > 0) words.firstElementChild.remove();
+    for (const word of Array.from(items).slice(0,count)) {
+      let node=word;
+      do {
+        const parent=node.parentElement;
+        node.remove();
+        node=parent;
+      } while (node!==words && !node.childElementCount);
+    }
     const delta = current.offsetTop - before;
     for (const fx of document.querySelectorAll(".strike")) {
       fx.style.top = parseFloat(fx.style.top) + delta + "px";
     }
   }
-  if (words.childElementCount < 35) {
-    const remaining = words.childElementCount - Array.from(words.children).indexOf(current);
+  const visible=round.numbers && count ? words.querySelectorAll(".word") : items;
+  if (visible.length < 35) {
+    const remaining=visible.length - Array.from(visible).indexOf(current);
     addWords(round.index + remaining);
   }
 }
@@ -190,7 +214,7 @@ function finish(wpm, accuracy) {
   $("cutHint").hidden = true;
   if (round.song) stopTrack(round.song.audio);
   saveResult(wpm,accuracy);
-  const cuts = round.song ? round.cuts + " / " + round.words.length : round.cuts;
+  const cuts = round.song ? round.cuts + " / " + (round.words.length-round.firstWord) : round.cuts;
   $("notice").textContent = "";
   $("summary").replaceChildren();
   for (const [label, value] of [["WPM", wpm], ["Точность", accuracy + "%"], ["Разрублено", cuts], ["Лучшая серия", round.best]]) {
@@ -243,7 +267,10 @@ function advanceWord(result, silent = false) {
   current.className = "word " + (result === "cut" ? "sliced" : "skipped");
   if (result === "cut") strike(current, preferences.particles);
   if (!silent) play(result);
-  current = current.nextElementSibling;
+  if (round.numbers) {
+    const targets=words.querySelectorAll(".word");
+    current=targets[Array.prototype.indexOf.call(targets,current)+1];
+  } else current=current.nextElementSibling;
   alignRows();
   paintEntry();
 }
@@ -327,7 +354,8 @@ for (const dialog of document.querySelectorAll("dialog")) {
 
 document.addEventListener("keydown", e => {
   if (pausedAt !== null || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
-  if (e.target===$("liveVolume") && /^(Arrow|Home|End|Page)/.test(e.key)) return;
+  if (e.target===$("liveRate")) return;
+  if ((e.target===$("liveVolume") || e.target===$("liveSeek")) && /^(Arrow|Home|End|Page)/.test(e.key)) return;
   if (!$("languages").hidden) {
     if (e.key === "Escape") setLanguages(false);
     return;
@@ -342,9 +370,9 @@ document.addEventListener("keydown", e => {
     followSong();
     return;
   }
-  if (round.song?.audio.external && !finished && (e.key==="ArrowLeft" || e.key==="ArrowRight")) {
+  if (round.song && !finished && (e.key==="ArrowLeft" || e.key==="ArrowRight")) {
     e.preventDefault();
-    round.song.audio.adjust(e.key==="ArrowLeft"?-.5:.5);
+    shiftLyrics(e.key==="ArrowLeft" ? -100 : 100);
     return;
   }
   if (round.song && !finished && e.key === "Enter" && !e.target.closest("button")) {

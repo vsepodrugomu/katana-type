@@ -22,8 +22,8 @@
   --red: var(--accent,#ff4856);
   --paper: #f5f4f3;
   --muted: #929298;
-  --cut: inset(0 round 8px);
-  --ui:"Segoe UI",Plex,Arial,sans-serif;
+  --cut: inset(0 round 5px);
+  --ui:Plex,"Segoe UI",Arial,sans-serif;
 }
 * { box-sizing: border-box }
 [hidden],.icons { display:none !important }
@@ -59,17 +59,17 @@ header, h1, nav, nav button, .hud, .hud > *, #durations, #language, .stats div, 
 header {
   position: absolute;
   top: clamp(24px, 4vh, 60px);
-  width: min(89%, 1500px);
+  width:min(84vw,1160px);
   justify-content: space-between;
 }
-h1 { margin:0; font:750 clamp(20px,1.65vw,28px)/1 var(--ui); letter-spacing:.04em }
-h1 span { color:var(--red); margin-left:.22em; font-weight:500 }
-h1 img { width:2.1em; margin:-.25em .52em -.25em 0 }
+h1 { margin:0; font:700 clamp(24px,2.15vw,34px)/1 var(--ui); letter-spacing:-.05em }
+h1 span { color:var(--muted); font-weight:400 }
+h1 svg { width:1.28em; height:1.14em; color:var(--red); margin-right:.35em; transform:translateY(.04em) }
 nav { gap: clamp(10px,1.25vw,25px) }
 nav button { width: 40px; height: 42px; justify-content: center; color: #b6b6ba }
 nav button:hover, nav button:focus-visible { color: var(--red) }
 nav svg { width: 24px; height: 24px }
-main { width: min(80vw,1120px); min-width: 0; position: relative; }
+main { width:min(84vw,1160px); min-width: 0; position: relative; }
 .hud { font-size:clamp(17px,1.45vw,22px); gap:1.15em; color:#aaaab0; font-variant-numeric:tabular-nums }
 .timing { gap: .6em; color: var(--red) }
 #durations { gap:.15em; padding:3px; border-radius:11px; background:#161619 }
@@ -118,7 +118,7 @@ main { width: min(80vw,1120px); min-width: 0; position: relative; }
 }
 #progress.low { background-color:var(--mistake) }
 #arena {
-  --base:clamp(31px,2.8vw,42px);
+  --base:clamp(30px,2.55vw,40px);
   font-size:min(calc(var(--base) * var(--size)), var(--cap,7.3vw), 72px);
   position: relative;
   cursor: text;
@@ -132,6 +132,8 @@ main { width: min(80vw,1120px); min-width: 0; position: relative; }
 #input { position:absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0; font-size:16px; cursor:text; }
 [data-face=Press] #arena { --cap:5.7vw }
 #words,#sample { display:flex; flex-wrap:wrap; column-gap:var(--space); color:var(--text) }
+#words.phrases { display:block }
+.numberPhrase,.numberPhrase .quantity { display:flex; flex-wrap:wrap; column-gap:var(--space) }
 #words,#sample,.strike { font-family:var(--face), Pixel, monospace; font-weight:400; font-kerning:none; font-variant-ligatures:none }
 .word,.strike { letter-spacing:var(--track) }
 /* The Cyrillic set in DotGothic16 uses full-width cells. */
@@ -216,7 +218,7 @@ footer > * { gap:.6em; }
 kbd { font: inherit; font-size: .9em; color:#cacace; line-height:1.55; padding:0 .6em; border:2px solid #3b3b40; box-shadow:0 2px #3b3b40; background:#141416; border-radius:4px; }
 #restart:hover kbd { border-color:var(--red); box-shadow:0 2px var(--red) }
 dialog {
-  width:min(440px,92vw); max-height:90svh; border:1px solid #383838; border-radius:18px;
+  width:min(440px,92vw); max-height:90svh; border:1px solid #383838; border-radius:10px;
   background:#0b0b0c; color:var(--paper); padding: 28px;
 }
 dialog::backdrop { background:#000c }
@@ -314,3 +316,54 @@ button,input:not([type=checkbox]),textarea,select,#languages { border-radius:8px
   #language svg:first-child { display:none }
   #durations button { width:1.9em }
 }
+
+/* Keep the controls on the same baseline as the reading area. */
+nav { gap:clamp(8px,1vw,18px); font-size:16px }
+nav svg { width:20px; height:20px }
+nav button { width:32px; color:var(--muted) }
+nav #player { font-size:inherit }
+nav #music { color:var(--paper); margin-right:12px }
+nav #profile { margin-right:8px }
+#music:hover { color:var(--red) }
+.hud { font-size:clamp(16px,1.3vw,19px); color:var(--muted) }
+.hud svg:not(.down) { width:1.05em; height:1.05em }
+#durations { background:none; padding:0; gap:.3em }
+#durations button { font:500 .96em Jet,monospace; color:var(--muted); clip-path:none; border-radius:0; border-bottom:2px solid transparent }
+#durations [aria-pressed=true],#durations [aria-pressed=true]:hover {
+  color:var(--red); background:transparent; border-color:var(--red); font-weight:600;
+}
+#remaining,.stats span { font:500 1.06em Jet,monospace }
+#numbers { padding:.28em 0; border:0; color:var(--muted); font-size:1em }
+#numbers[aria-pressed=true] { background:transparent; color:var(--red) }
+#numbers::before,.language::before { content:""; width:1px; height:1em; background:currentColor; opacity:.34 }
+#numbers::before { margin-right:.75em }
+.stats svg { color:var(--muted) }
+.stats { gap:1.25em; font-size:.95em }
+.stats span { color:var(--paper); font-size:1.12em }
+.katana { height:26px; margin:clamp(9px,1.5vh,18px) 0 clamp(20px,3.8vh,44px) }
+.handle { height:12px; width:12.5% }
+.guard { width:6px }
+.blade { height:14px }
+footer { font-size:16px; gap:1.8em; margin-top:1em }
+kbd { border:1px solid color-mix(in srgb,currentColor 26%,transparent); background:transparent; box-shadow:none; padding:2px 7px; font:13px Jet,monospace; border-radius:4px }
+#restart:hover kbd { box-shadow:none; color:var(--red) }
+header { transition:opacity .25s ease }
+body:has(#input:focus):has(#durations[hidden]) header:not(:hover) { opacity:.28 }
+#results h2 { font-size:clamp(22px,2vw,30px); letter-spacing:-.02em }
+#summary strong { font:500 clamp(26px,2.4vw,36px)/1.4 Jet,monospace }
+@media (max-width:740px) {
+  h1 { font-size:20px }
+  nav #music,nav #profile { margin:0 }
+  nav { gap:4px }
+  nav button { width:30px }
+  #numbers::before { display:none }
+  footer { font-size:14px; gap:14px }
+  .katana { margin:9px 0 16px }
+}
+@media (max-width:420px) {
+  h1 { font-size:16px }
+  nav button { width:27px }
+  nav svg { height:18px; width:18px }
+  #durations { gap:0 }
+}
+@media (prefers-reduced-motion:reduce) { header { transition:none } }
