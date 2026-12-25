@@ -1,6 +1,6 @@
 "use strict";
 
-const { app, BrowserWindow, session, ipcMain, dialog } = require("electron");
+const { app, BrowserWindow, session, ipcMain, dialog, Menu } = require("electron");
 const { installStream } = require("./stream.cjs");
 const { installDisplay } = require("./display.cjs");
 const { installUpdates } = require("./updates.cjs");
@@ -27,7 +27,12 @@ async function start() {
       devTools: !app.isPackaged, backgroundThrottling: !check
     }
   });
-  window.removeMenu();
+  if (process.platform==="darwin") {
+    Menu.setApplicationMenu(Menu.buildFromTemplate([
+      {role:"appMenu"}, {role:"editMenu"}, {role:"windowMenu"},
+      {label:"Вид",submenu:[{role:"togglefullscreen"}]}
+    ]));
+  } else window.removeMenu();
   const page = window.webContents;
   let choosing=false;
   ipcMain.handle("song:choose",async event=>{
@@ -36,7 +41,7 @@ async function start() {
     try {
       const selection=check && process.env.KATANA_TEST_MP3;
       const {canceled,filePaths}=selection ? {filePaths:[selection]} : await dialog.showOpenDialog(window,{
-        title:"Выберите песню",properties:["openFile","dontAddToRecent"],
+        title:"Выберите песню",properties:process.platform==="win32" ? ["openFile","dontAddToRecent"] : ["openFile"],
         filters:[{name:"Музыка MP3",extensions:["mp3"]}]
       });
       if (canceled || !filePaths.length) return null;
@@ -135,7 +140,17 @@ async function start() {
       Arsenal.update(15000, 30000);
       if ($("timeLabel").textContent !== "00:15" || document.querySelector("#weaponBar .weaponTime").style.transform !== "scaleX(0.5)")
         throw Error("Weapon timer failed");
-      for (const c of "ката в") enter(c);
+      const key=key=>input.dispatchEvent(new KeyboardEvent("keydown",{key,bubbles:true,cancelable:true}));
+      key("к");
+      const glyph=current.firstElementChild;
+      if (!glyph.matches(".typed") || getComputedStyle(glyph).color!=="rgb(255, 211, 162)" ||
+          glyph.nextElementSibling!==entryView.caret) throw Error("Immediate keyboard feedback");
+      key("ф");
+      if (!current.querySelector(".bad")) throw Error("Mistake feedback");
+      key("Backspace");
+      if (current.querySelector(".bad") || current.firstElementChild!==glyph) throw Error("Edit glyph");
+      for (const c of "ата в") key(c);
+      if (!blade) await new Promise(resolve=>setTimeout(resolve,500));
       enter("Backspace");
       enter("Backspace");
       if (round.entry!=="ката" || current.dataset.text!=="катана" || current.classList.contains("skipped"))
@@ -262,7 +277,7 @@ async function start() {
       preferences.songCursor=false;
       moveSongCursor(1,round.song.starts[1],true);
       if (document.querySelector(".songMark")) throw Error("Cursor preference");
-      for (const c of "мир ") enter(c);
+      for (const c of "мир ") key(c);
       if (round.cuts !== 1 || round.target !== "ветер") return false;
       if (!$("gameWave").querySelector("path").getAttribute("d")) throw Error("No waveform");
       $("lead").click();

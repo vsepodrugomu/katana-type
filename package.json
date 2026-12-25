@@ -1,11 +1,10 @@
 {
   "name": "katana-type",
-  "version": "1.19.0",
+  "version": "1.20.0",
   "releaseNotes": [
-    "Таблица лидеров → Онлайн. Соревнуйтесь по никам на русском и английском за 15, 30 и 60 секунд.",
-    "Добавили «Частые» — по 200 повседневных слов для каждого языка. Смешанный и расширенный словари остались в настройках.",
-    "Плеер MP3 запоминает темп и позволяет повторять отрывок между A и B. В предпросмотре нажмите на слово для перехода к нему.",
-    "Улучшили сверку с вокалом и добавили импорт субтитров SRT и VTT вместе с LRC."
+    "Первая буква подсвечивается сразу. Звук удара готовится в фоне, а анимации набора стали короче.",
+    "Ускорили переход между словами в тренировке, онлайн-заездах, Numbers и музыкальном режиме.",
+    "Добавили сборки для Mac с чипом Apple и процессором Intel. Скачать их можно на странице выпуска GitHub."
   ],
   "private": true,
   "description": "Katana Type — тренажёр скорости печати",
@@ -18,6 +17,7 @@
     "test": "node --test round.test.js leaderboard.test.js music.test.js links.test.js updates.test.js cloud.test.js online.test.js",
     "voice": "node scripts/voice.cjs",
     "icon": "node scripts/icon.cjs",
+    "dist:mac": "npm run icon && npm run voice && bash scripts/mac.sh",
     "dist": "npm run icon && npm run voice && node scripts/updater.cjs && electron-builder --win portable --x64 --publish never && node scripts/manifest.cjs"
   },
   "devDependencies": {
@@ -29,11 +29,9 @@
   "build": {
     "appId": "io.github.vsepodrugomu.katanatype",
     "productName": "Katana Type",
-    "artifactName": "KatanaType.exe",
     "electronLanguages": ["ru", "en-US"],
     "extraResources": [
-      { "from": "build-cache/runtime/KatanaApply.exe", "to": "KatanaApply.exe" },
-      { "from": "build-cache/runtime", "to": "voice", "filter": ["whisper-cli.exe","ggml-small-q5_1.bin"] },
+      { "from": "build-cache/runtime/ggml-small-q5_1.bin", "to": "voice/ggml-small-q5_1.bin" },
       { "from": "assets", "to": "notices", "filter": ["*.txt"] },
       "LICENSE"
     ],
@@ -47,7 +45,20 @@
       "assets/**/*",
       "LICENSE"
     ],
+    "mac": {
+      "identity": null,
+      "icon": "build-cache/katana.icns",
+      "category": "public.app-category.educational-games",
+      "extraResources": [
+        { "from": "build-cache/runtime/whisper-cli", "to": "voice/whisper-cli" }
+      ]
+    },
     "win": {
+      "artifactName": "KatanaType.exe",
+      "extraResources": [
+        { "from": "build-cache/runtime/KatanaApply.exe", "to": "KatanaApply.exe" },
+        { "from": "build-cache/runtime/whisper-cli.exe", "to": "voice/whisper-cli.exe" }
+      ],
       "target": "portable",
       "icon": "desktop/katana.ico"
     }

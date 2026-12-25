@@ -90,3 +90,13 @@ const images=sizes.map((size,index)=>{
 });
 fs.writeFileSync("desktop/katana.ico",Buffer.concat([head,...images]));
 fs.writeFileSync("assets/keyboard.png",images.at(-1));
+
+if (process.platform==="darwin") {
+  fs.mkdirSync("build-cache",{recursive:true});
+  const entries=[128,256,512,1024].map((size,i)=>{
+    const data=png(size);
+    return Buffer.concat([Buffer.from(["ic07","ic08","ic09","ic10"][i]),int(data.length+8),data]);
+  });
+  const body=Buffer.concat(entries);
+  fs.writeFileSync("build-cache/katana.icns",Buffer.concat([Buffer.from("icns"),int(body.length+8),body]));
+}

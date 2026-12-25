@@ -116,49 +116,54 @@ function addWords(first) {
   words.append(batch);
 }
 
-// Update only changed glyphs. Fast typing should not restart earlier animations.
+// Keep the active glyph nodes stable across edits, including held Backspace.
+let entryView;
 function paintEntry() {
   if (!current) return;
-  if (!current.classList.contains("active")) {
+  if (entryView?.word!==current || !current.classList.contains("active")) {
+    const glyphs=Array.from(round.target,letter=>{
+      const span=document.createElement("span");
+      span.className="glyph";
+      span.textContent=letter;
+      return span;
+    });
+    const caret=document.createElement("span");
+    caret.className="caret";
     current.classList.add("active");
-    current.replaceChildren();
-    for (const letter of round.target) {
-      const span = document.createElement("span");
-      span.className = "glyph";
-      span.textContent = letter;
-      current.append(span);
-    }
-    const caret = document.createElement("span");
-    caret.className = "caret";
-    current.append(caret);
+    current.replaceChildren(caret,...glyphs);
+    entryView={word:current,glyphs,caret,entry:"",extra:null};
   }
-  const glyphs = current.querySelectorAll(".glyph");
-  glyphs.forEach((char, i) => {
-    const letter = round.entry[i] || "";
-    if ((char.dataset.input || "") === letter) return;
-    char.dataset.input = letter;
-    char.textContent = round.target[i];
-    char.className = "glyph";
-    if (!letter) return;
-    if (letter === round.target[i]) {
-      char.classList.add("typed");
-    } else {
-      char.classList.add("error");
-      char.dataset.expected = round.target[i];
-      const actual = document.createElement("span");
-      actual.className = "bad";
-      actual.textContent = round.entry[i];
+  const {glyphs,caret,entry}=entryView;
+  const next=round.entry;
+  if (entry===next) return;
+  // Round appends or erases a character. Restoring a word starts from "".
+  const length=Math.min(next.length,glyphs.length);
+  for (let i=Math.min(entry.length,next.length);i<Math.min(glyphs.length,Math.max(entry.length,next.length));i++) {
+    const char=glyphs[i], letter=next[i];
+    if (char.lastElementChild) char.lastElementChild.remove();
+    char.dataset.input=letter || "";
+    char.className=!letter ? "glyph" : letter===round.target[i] ? "glyph typed" : "glyph error";
+    if (letter && letter!==round.target[i]) {
+      char.dataset.expected=round.target[i];
+      const actual=document.createElement("span");
+      actual.className="bad";
+      actual.textContent=letter;
       char.append(actual);
     }
-  });
-  current.querySelector(".extra")?.remove();
-  current.insertBefore(current.querySelector(".caret"), glyphs[round.entry.length] || null);
-  if (round.entry.length > round.target.length) {
-    const extra = document.createElement("span");
-    extra.className = "extra";
-    extra.textContent = "+" + round.entry.slice(round.target.length);
-    current.append(extra);
   }
+  if (length!==Math.min(entry.length,glyphs.length)) current.insertBefore(caret,glyphs[length] || null);
+  if (next.length>glyphs.length) {
+    if (!entryView.extra) {
+      entryView.extra=document.createElement("span");
+      entryView.extra.className="extra";
+      current.append(entryView.extra);
+    }
+    entryView.extra.textContent="+"+next.slice(glyphs.length);
+  } else if (entryView.extra) {
+    entryView.extra.remove();
+    entryView.extra=null;
+  }
+  entryView.entry=next;
 }
 
 function alignRows() {
@@ -248,11 +253,11 @@ function enter(char) {
   const now = performance.now();
   if (round.song) {
     if (round.song.audio.paused) return;
-    updateTrack();
+    if (round.loop?.b && round.elapsed()>=round.loop.b) updateTrack();
     if (char!=="Backspace" && (!round.target || round.elapsed() < round.opens)) return;
   }
   if (round.elapsed(now) >= round.duration) return refresh(now);
-  $("notice").textContent = "";
+  if (!round.song) setValue("notice","");
   if (char === "Backspace") {
     if (round.backspace(now)==="return") {
       const items=words.querySelectorAll(".word");
@@ -277,10 +282,9 @@ function enter(char) {
   }
   const ready = round.start === null;
   if (round.song && char !== " " && (round.song.lower ? char.toLowerCase() : char) === round.target[round.entry.length])
-    Visuals.key(current.querySelectorAll(".glyph")[round.entry.length]);
+    Visuals.key(entryView.glyphs[round.entry.length]);
   const result = round.type(char, now, !round.ranked && preferences.auto);
   if (ready && round.start !== null) {
-    if (preferences.sounds) prepareSound();
     $("remaining").hidden = !round.song;
     $("durations").hidden = !!round.song;
     $("durations").inert = true;
@@ -294,14 +298,17 @@ function enter(char) {
 function advanceWord(result, silent = false) {
   current.textContent = current.dataset.text;
   current.className = "word " + (result === "cut" ? "sliced" : "skipped");
-  if (result === "cut") strike(current, preferences.particles);
-  if (!silent) play(result);
+  const completed=current;
   if (round.numbers) {
     const targets=words.querySelectorAll(".word");
     current=targets[Array.prototype.indexOf.call(targets,current)+1];
   } else current=current.nextElementSibling;
-  alignRows();
   paintEntry();
+  alignRows();
+  if (!silent) play(result);
+  if (result==="cut") requestAnimationFrame(()=>{
+    if (!finished && completed.isConnected && completed.classList.contains("sliced")) strike(completed,preferences.particles);
+  });
 }
 
 function setLanguages(open) {
@@ -446,3 +453,4 @@ window.addEventListener("resize", alignRows);
 document.fonts.ready.then(alignRows);
 reset();
 setupSettings();
+if (preferences.sounds) prepareSound(false);

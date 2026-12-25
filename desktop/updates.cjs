@@ -105,15 +105,16 @@ function launchHelper(helper,pid,target,file,digest) {
 }
 
 function installUpdates(win,selfTest) {
-  const {app,ipcMain}=require("electron");
+  const {app,ipcMain,shell}=require("electron");
   const page=win.webContents;
   const target=process.env.PORTABLE_EXECUTABLE_FILE;
-  const portable=!!(app.isPackaged && target && path.isAbsolute(target) &&
+  const mac=process.platform==="darwin" && app.isPackaged && !selfTest;
+  const portable=!!(process.platform==="win32" && app.isPackaged && target && path.isAbsolute(target) &&
     path.extname(target).toLowerCase()===".exe" && !selfTest);
   const current=app.getVersion();
-  let state={current,portable,phase:"idle"},job,release,staged,partial;
+  let state={current,portable,mac,phase:"idle"},job,release,staged,partial;
   function show(phase,extra={}) {
-    state={current,portable,phase,version:release?.version,size:release?.size,notes:release?.notes,...extra};
+    state={current,portable,mac,phase,version:release?.version,size:release?.size,notes:release?.notes,...extra};
     if (!page.isDestroyed()) page.send("update:state",state);
   }
   function discard() {
@@ -128,7 +129,12 @@ function installUpdates(win,selfTest) {
   ipcMain.handle("update:action",async(event,action)=>{
     if (event.sender!==page || event.senderFrame!==page.mainFrame) return;
     if (action==="state") return state;
-    if (!portable) return;
+    if (mac && action==="releases" && release && state.phase==="available") {
+      try { await shell.openExternal(releases+"tag/v"+release.version); }
+      catch { show("error",{message:"Не удалось открыть страницу выпуска на GitHub."}); }
+      return;
+    }
+    if (!portable && !(mac && action==="check")) return;
     if (action==="cancel" && state.phase==="downloading") { job?.abort(); return; }
     if (job || state.phase==="installing") return;
     const controller=job=new AbortController();

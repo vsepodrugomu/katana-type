@@ -122,17 +122,17 @@ main { width:min(84vw,1160px); min-width: 0; position: relative; }
 .glyph { display:inline-block; transform-origin:60% 50% }
 .typed { color:var(--typed) }
 @media (prefers-reduced-motion:no-preference) {
-  [data-letters=ink] .glyph.typed { animation:ink 155ms ease-out }
-  [data-letters=blade] .glyph.typed { position:relative; animation:cutLetter 190ms ease-out }
+  [data-letters=ink] .glyph.typed { animation:ink 75ms ease-out }
+  [data-letters=blade] .glyph.typed { position:relative; animation:cutLetter 115ms ease-out }
   [data-letters=blade] .glyph.typed::after {
     content:""; position:absolute; pointer-events:none; left:-15%; width:135%; top:53%; height:.055em;
     background:var(--blade); box-shadow:0 0 .11em var(--slash); opacity:0;
     animation:cutTrail 210ms ease-out;
   }
-  [data-letters=fall] .glyph.typed { animation:fall 205ms ease-out }
-  [data-letters=stamp] .glyph.typed { animation:stamp 190ms ease-out }
-  [data-letters=glitch] .glyph.typed { animation:glitch 180ms steps(2,end) }
-  [data-letters=shine] .glyph.typed { animation:shine 340ms ease-out }
+  [data-letters=fall] .glyph.typed { animation:fall 115ms ease-out }
+  [data-letters=stamp] .glyph.typed { animation:stamp 105ms ease-out }
+  [data-letters=glitch] .glyph.typed { animation:glitch 110ms steps(2,end) }
+  [data-letters=shine] .glyph.typed { animation:shine 170ms ease-out }
   html:not([data-letters=none]) :is(.error,.extra) { animation:miss 150ms ease-out }
 }
 @keyframes cutLetter {
@@ -158,12 +158,11 @@ main { width:min(84vw,1160px); min-width: 0; position: relative; }
   25%,75% { text-shadow:.06em 0 var(--slash),-.06em 0 #53deff; transform:translateX(-.04em) }
 }
 @keyframes shine {
-  0%,20% { color:var(--active); text-shadow:0 0 .09em var(--blade),0 0 .28em var(--typed),0 0 .5em var(--slash) }
+  0%,20% { text-shadow:0 0 .09em var(--blade),0 0 .28em var(--typed),0 0 .5em var(--slash) }
   100% { text-shadow:0 0 0 transparent }
 }
 @keyframes ink {
-  0% { transform:translateY(.10em) scale(.86); color:var(--active) }
-  38% { transform:translateY(-.075em) scale(1.11); color:var(--typed) }
+  0% { transform:translateY(-.035em) scale(1.06) }
   100% { transform:none }
 }
 @keyframes miss {

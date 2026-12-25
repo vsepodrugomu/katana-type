@@ -4,7 +4,8 @@
   const updates=window.gameUpdates;
   if (!updates) return;
   const state=await updates.action("state");
-  if (!state?.portable) return;
+  if (!state?.portable && !state?.mac) return;
+  const macHint="Выберите DMG для своего Mac на GitHub и замените игру в папке «Программы».";
   const button=$("updateButton"),auto=$("checkOnStart");
   const popup=$("newRelease");
   let action,automatic,atStartup=false,installOnReady=false,pending;
@@ -18,20 +19,22 @@
   popup.oncancel=event=>{event.preventDefault();later();};
   popup.onclick=null;
   $("updateNow").onclick=()=>{
+    if (action==="releases") { updates.action(action); popup.close(); return; }
     if (!["download","install"].includes(action)) return;
     installOnReady=action==="download";
     $("updateNow").disabled=true;
     updates.action(action);
   };
   function announce(version,notes,size) {
-    if (action!=="download") return;
+    if (action!=="download" && action!=="releases") return;
     // Let an active round or another dialog finish first.
     if (document.querySelector("dialog[open]") || (!finished && round.start!==null)) {
       pending=setTimeout(()=>announce(version,notes,size),800);
       return;
     }
     $("releaseVersion").textContent="Katana Type  "+version;
-    $("releaseStatus").textContent=Math.ceil(size/1e6)+" МБ · После загрузки игра перезапустится.";
+    if (state.mac) $("updateNow").textContent="Открыть GitHub";
+    $("releaseStatus").textContent=state.mac ? macHint : Math.ceil(size/1e6)+" МБ · После загрузки игра перезапустится.";
     const items=notes?.length ? notes : ["Доступна новая версия Katana Type."];
     $("releaseNotes").replaceChildren(...items.map(text=>{
       const item=document.createElement("li");
@@ -49,7 +52,7 @@
       idle:["check","Проверить обновления",""],
       checking:[null,"Проверяем…","Ищем новую версию на GitHub."],
       current:["check","Проверить ещё раз","Установлена последняя версия."],
-      available:["download","Скачать "+version+" · "+Math.ceil(size/1e6)+" МБ","После загрузки вы сможете выбрать, когда перезапустить игру."],
+      available:state.mac ? ["releases","Скачать "+version+" для Mac",macHint] : ["download","Скачать "+version+" · "+Math.ceil(size/1e6)+" МБ","После загрузки вы сможете выбрать, когда перезапустить игру."],
       downloading:["cancel","Отменить","Загрузка версии "+version+" · "+percent+"%"],
       ready:["install","Обновить и перезапустить","Версия "+version+" загружена. Текущий раунд завершится. Настройки и рекорды сохранятся."],
       installing:[null,"Обновляем…","Проверяем файл перед перезапуском."],

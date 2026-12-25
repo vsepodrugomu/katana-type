@@ -107,6 +107,7 @@ function syncSettings() {
     if (el.type === "range") el.nextElementSibling.textContent = preferences[id] + "%";
   }
   syncControls();
+  warmBlade();
   applyAppearance();
   sampleWords();
   Visuals.sync();

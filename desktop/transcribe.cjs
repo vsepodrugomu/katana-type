@@ -43,7 +43,7 @@ function recognize(dir, bytes, lang, progress) {
   if (!(bytes instanceof Uint8Array) || bytes.byteLength > 128*1024*1024 ||
       !["ru","en","auto"].includes(lang)) throw new TypeError("Invalid voice input");
   const threads = String(Math.max(1,Math.min(8,os.availableParallelism()-1)));
-  const child = spawn(path.join(dir,"whisper-cli.exe"), [
+  const child = spawn(path.join(dir,process.platform==="win32" ? "whisper-cli.exe" : "whisper-cli"), [
     "-m","ggml-small-q5_1.bin","-l",lang,"-t",threads,"-ml","1","-sow","-sns",
     "-pp","-of","transcript","-f","-"
   ],{cwd:dir,windowsHide:true,stdio:["pipe","pipe","pipe"]});

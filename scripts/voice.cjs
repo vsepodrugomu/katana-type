@@ -1,12 +1,13 @@
 "use strict";
 
-// Rebuild the entire Windows speech runtime from source. Nothing is fetched at play time.
+// Rebuild the desktop speech runtime from source. Nothing is fetched at play time.
 const {execFileSync} = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
 
-if (process.platform !== "win32" || process.arch !== "x64") throw new Error("Run on Windows x64");
+const mac=process.platform==="darwin";
+if (!mac && (process.platform !== "win32" || process.arch !== "x64")) throw new Error("Run on macOS or Windows x64");
 const cache = path.resolve(__dirname,"../build-cache");
 fs.mkdirSync(path.join(cache,"runtime"),{recursive:true});
 process.chdir(cache);
@@ -16,20 +17,37 @@ function fetchFile(file,url,hash) {
     return fs.existsSync(file) && crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex") === hash;
   }
   if (valid()) return;
-  run("curl.exe","-fL","--retry","2","-o",file,url);
+  run(mac?"curl":"curl.exe","-fL","--retry","2","-o",file,url);
   if (!valid()) throw new Error("Checksum mismatch: "+file);
 }
 function extract(file,url,hash) {
   fetchFile(file,url,hash);
   const marker = file+".extracted";
   if (fs.existsSync(marker) && fs.readFileSync(marker,"utf8") === hash) return;
-  run("tar.exe","-xf",file);
+  run(mac?"tar":"tar.exe","-xf",file);
   fs.writeFileSync(marker,hash);
 }
 
 fetchFile("runtime/ggml-small-q5_1.bin",
   "https://huggingface.co/ggerganov/whisper.cpp/resolve/98aa99a0a9db05ae2342309f5096248665f7cba3/ggml-small-q5_1.bin",
   "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb");
+extract("source.zip",
+  "https://codeload.github.com/ggml-org/whisper.cpp/zip/refs/tags/v1.9.6",
+  "b30a7eb598a85356d85ef31e1116b2dd22edeeb45393262cc2ee40ba64745011");
+
+if (mac) {
+  const arch=process.arch==="arm64" ? "arm64" : "x86_64";
+  const build="voice-"+arch;
+  run("cmake","-S","whisper.cpp-1.9.6","-B",build,"-DCMAKE_BUILD_TYPE=Release",
+    "-DCMAKE_OSX_ARCHITECTURES="+arch,"-DCMAKE_OSX_DEPLOYMENT_TARGET=12.0",
+    "-DBUILD_SHARED_LIBS=OFF","-DGGML_NATIVE=OFF","-DGGML_OPENMP=OFF","-DGGML_METAL=OFF",
+    "-DWHISPER_BUILD_TESTS=OFF","-DWHISPER_BUILD_SERVER=OFF");
+  run("cmake","--build",build,"--target","whisper-cli","-j","3");
+  fs.copyFileSync(build+"/bin/whisper-cli","runtime/whisper-cli");
+  fs.chmodSync("runtime/whisper-cli",0o755);
+  return;
+}
+
 extract("cmake.zip",
   "https://github.com/Kitware/CMake/releases/download/v4.2.3/cmake-4.2.3-windows-x86_64.zip",
   "eb4ebf5155dbb05436d675706b2a08189430df58904257ae5e91bcba4c86933c");
@@ -39,10 +57,6 @@ extract("llvm.zip",
 extract("ninja.zip",
   "https://github.com/ninja-build/ninja/releases/download/v1.13.2/ninja-win.zip",
   "07fc8261b42b20e71d1720b39068c2e14ffcee6396b76fb7a795fb460b78dc65");
-extract("source.zip",
-  "https://codeload.github.com/ggml-org/whisper.cpp/zip/refs/tags/v1.9.6",
-  "b30a7eb598a85356d85ef31e1116b2dd22edeeb45393262cc2ee40ba64745011");
-
 process.env.PATH = [
   path.join(cache,"cmake-4.2.3-windows-x86_64/bin"),
   path.join(cache,"llvm-mingw-20251216-ucrt-x86_64/bin"),

@@ -1,0 +1,53 @@
+name: Build and verify macOS
+on:
+  workflow_dispatch:
+    inputs:
+      release_id:
+        description: Numeric ID of the matching draft release
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  mac:
+    if: github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Check architecture and install dependencies
+        run: |
+          test "$(node -p process.arch)" = "${{ matrix.arch }}"
+          npm ci --no-audit --no-fund
+      - run: npm test
+      - run: npm run dist:mac
+      - name: Attach verified image to draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ inputs.release_id }}
+        run: |
+          [[ "$RELEASE_ID" =~ ^[0-9]+$ ]] || exit 1
+          release=$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID")
+          tag="v$(node -p 'require("./package.json").version')"
+          jq -e --arg tag "$tag" --arg sha "$GITHUB_SHA" '.draft and .tag_name==$tag and .target_commitish==$sha' <<< "$release"
+          file="dist/KatanaType-mac-${{ matrix.arch }}.dmg"
+          digest="sha256:$(shasum -a 256 "$file" | cut -d' ' -f1)"
+          url="https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?name=$(basename "$file")"
+          curl --silent --show-error --fail-with-body -X POST -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Content-Type: application/octet-stream" --data-binary @"$file" "$url" |
+            jq -e --arg digest "$digest" '.state=="uploaded" and .digest==$digest'

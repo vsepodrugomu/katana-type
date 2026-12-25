@@ -137,27 +137,27 @@ svg.weaponArt { width:100%; height:100%; display:block; stroke:none; pointer-eve
 
 /* Key feedback stays within the glyph's original advance width. */
 @media (prefers-reduced-motion:no-preference) {
-  [data-letters=fracture] .glyph.typed { position:relative; animation:joinInk 240ms both }
+  [data-letters=fracture] .glyph.typed { position:relative; animation:joinInk 128ms both }
   [data-letters=fracture] .glyph.typed::before,[data-letters=fracture] .glyph.typed::after {
     position:absolute; inset:0; content:attr(data-input); pointer-events:none;
     color:var(--typed); clip-path:polygon(0 0,100% 0,100% 39%,0 61%);
-    animation:joinTop 240ms cubic-bezier(.15,.7,.25,1) both;
+    animation:joinTop 128ms cubic-bezier(.15,.7,.25,1) both;
   }
   [data-letters=fracture] .glyph.typed::after { clip-path:polygon(0 61%,100% 39%,100% 100%,0 100%); animation-name:joinBottom }
-  [data-letters=flip] .glyph.typed { animation:keyFlip 270ms ease-out }
-  [data-letters=echo] .glyph.typed { animation:keyEcho 280ms ease-out }
-  [data-letters=focus] .glyph.typed { animation:keyFocus 245ms ease-out }
-  [data-letters=spring] .glyph.typed { animation:keySpring 295ms ease-out; transform-origin:50% 78% }
-  [data-letters=swipe] .glyph.typed { animation:keySwipe 205ms ease-out }
+  [data-letters=flip] .glyph.typed { animation:keyFlip 130ms ease-out }
+  [data-letters=echo] .glyph.typed { animation:keyEcho 155ms ease-out }
+  [data-letters=focus] .glyph.typed { animation:keyFocus 120ms ease-out }
+  [data-letters=spring] .glyph.typed { animation:keySpring 155ms ease-out; transform-origin:50% 78% }
+  [data-letters=swipe] .glyph.typed { animation:keySwipe 95ms ease-out }
 }
 @keyframes joinInk { 0%,89% { color:transparent } 90%,100% { color:var(--typed) } }
 @keyframes joinTop { from { transform:translate(.24em,-.19em); color:var(--blade) } 89% { opacity:1 } 90%,100% { transform:none;opacity:0 } }
 @keyframes joinBottom { from { transform:translate(-.24em,.19em); color:var(--slash) } 89% { opacity:1 } 90%,100% { transform:none;opacity:0 } }
-@keyframes keyFlip { from { transform:perspective(4em) rotateX(-94deg);color:var(--blade) } 68% { transform:perspective(4em) rotateX(17deg) } }
+@keyframes keyFlip { from { transform:perspective(4em) rotateX(-54deg);color:var(--blade) } 68% { transform:perspective(4em) rotateX(17deg) } }
 @keyframes keyEcho { from { text-shadow:0 -.48em var(--slash),0 .48em var(--blade) } to { text-shadow:0 0 transparent,0 0 transparent } }
-@keyframes keyFocus { from { filter:blur(.12em); opacity:.52; transform:scale(1.14) } to { filter:blur(0) } }
+@keyframes keyFocus { from { filter:blur(.065em); opacity:.8; transform:scale(1.14) } to { filter:blur(0) } }
 @keyframes keySpring { 0% { transform:scale(1.28,.45) } 45% { transform:scale(.88,1.22) } 73% { transform:scale(1.1,.89) } }
-@keyframes keySwipe { from { clip-path:polygon(-30% 0,0 0,-30% 100%,-60% 100%); color:var(--blade) } to { clip-path:polygon(-30% 0,140% 0,110% 100%,-60% 100%) } }
+@keyframes keySwipe { from { clip-path:polygon(-30% 0,70% 0,40% 100%,-60% 100%); color:var(--blade) } to { clip-path:polygon(-30% 0,140% 0,110% 100%,-60% 100%) } }
 
 /* Only controls move, never the active line or the timer. */
 @media (prefers-reduced-motion:no-preference) {

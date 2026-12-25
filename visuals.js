@@ -58,8 +58,13 @@ const Visuals = (() => {
     if (particles.length>180) particles.splice(0,particles.length-180);
   }
 
+  let pendingGlyph;
   function key(glyph) {
     if (!scene || scene.preview || !audio || audio.paused || preferences.rhythm==="off" || !glyph) return;
+    pendingGlyph=glyph;
+  }
+
+  function drawKey(glyph) {
     const rect = glyph.getBoundingClientRect();
     focus = {x:rect.left+rect.width/2,y:rect.top+rect.height*.64,time:performance.now()};
     hit = 1;
@@ -170,6 +175,10 @@ const Visuals = (() => {
       scene.canvas.width=0;
       scene=null;
       particles=[];
+    }
+    if (pendingGlyph) {
+      if (showBeat && !preview && pendingGlyph.isConnected) drawKey(pendingGlyph);
+      pendingGlyph=null;
     }
     if (!showWeather && !showBeat) return;
     const {width:w,height:h}=canvas.getBoundingClientRect();
