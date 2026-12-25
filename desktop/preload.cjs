@@ -20,6 +20,8 @@ contextBridge.exposeInMainWorld("gameDisplay",{
 
 contextBridge.exposeInMainWorld("streamView", {
   chooseMP3: () => ipcRenderer.invoke("song:choose"),
+  trackTag: href => ipcRenderer.invoke("stream:tag",href),
+  youtube:true,
   resolveSoundCloud: url => ipcRenderer.invoke("stream:resolve",url),
   searchGenius: query => ipcRenderer.invoke("genius:search",query),
   closeGenius: () => ipcRenderer.send("genius:close"),
@@ -36,7 +38,7 @@ contextBridge.exposeInMainWorld("streamView", {
 contextBridge.exposeInMainWorld("vocal", {
   playerAudio: id => ipcRenderer.invoke("stream:audio",id),
   directMP3: href => ipcRenderer.invoke("stream:mp3",href),
-  recognize: (bytes,language) => ipcRenderer.invoke("vocal:start",bytes,language),
+  recognize: (bytes,language,fast,leadMs=0) => ipcRenderer.invoke("vocal:start",bytes,language,fast===true,leadMs),
   cancel: () => ipcRenderer.send("vocal:cancel"),
   progress: listener => { ipcRenderer.on("vocal:progress", (_event,n) => listener(n)); }
 });

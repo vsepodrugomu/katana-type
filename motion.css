@@ -74,7 +74,7 @@ svg.weaponArt { width:100%; height:100%; display:block; stroke:none; pointer-eve
 #sword #listen:hover { background:#333339; color:#fff }
 #sword #metal { padding:4px 0 9px }
 #panels #sword label { padding:7px 0 }
-#panels #textPanel label { padding:8px 0 }
+#panels #textPanel label { padding:5px 0 }
 #panels #typeface { font-family:var(--face),var(--ui); font-size:17px }
 #panels #typeface option { font-size:16px }
 #panels #typeface option[value=Press], #panels #typeface:has([value=Press]:checked) { font-size:12px }

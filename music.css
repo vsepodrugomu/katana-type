@@ -33,6 +33,29 @@
   #playerDock { margin-top:10px }
   body:has(#playerDock iframe) :is(#transport,#lyricCue,#notice) { margin-block:2px }
 }
+#streamBox iframe.youtube,#playerDock iframe.youtube {
+  display:block; width:100%; min-width:200px; min-height:200px; height:auto; aspect-ratio:16/9;
+}
+#playerDock:has(.youtube) { width:min(480px,100%); margin-top:14px }
+body:has(#playerDock .youtube) { padding-block:70px 12px }
+@media (max-height:850px) {
+  #playerDock:has(.youtube) { width:min(376px,100%) }
+  body:has(#playerDock .youtube) #arena { --base:26px; --cap:clamp(26px,3.8vh,32px) }
+}
+@media (max-height:680px) {
+  body:has(#playerDock .youtube) {
+    padding-block:60px 4px;
+    & .hud { flex-wrap:nowrap; gap:12px }
+    & #nowPlaying { flex:1 }
+    & .stats { width:auto; gap:12px }
+    & #timelineRow { margin-block:2px }
+    & #lyricCue { height:28px }
+    & #arena { --base:clamp(20px,calc(8vh - 23px),26px); --cap:var(--base) }
+    & #notice { font-size:14px }
+    & #transport { font-size:14px; gap:12px }
+    & #playerDock { margin-top:5px; width:min(356px,100%) }
+  }
+}
 #streamBox.native { height:clamp(128px,29vh,240px); background:#080808 }
 #songSetup.reading > :not(#geniusPanel) { display:none !important }
 #songSetup.reading { width:min(940px,94vw); overflow:hidden }
@@ -112,6 +135,10 @@
 #songSetup .mixer { justify-content:space-between; margin-block:14px; flex-wrap:wrap }
 #songSetup .trackLevel { flex:1 }
 #songSetup .trackLevel input { width:min(50%,152px); padding:0 }
+.trackCover { display:block; flex:none; width:40px; height:40px; border-radius:6px; object-fit:cover; background:#1b1c21 }
+#setupCover { width:46px; height:46px }
+.trackFields:has(#setupCover:not([hidden])) { grid-template-columns:auto minmax(0,1fr) minmax(0,1.3fr); align-items:center }
+@media (max-width:900px) { #liveCover { width:32px; height:32px } }
 .trackFields { display:grid; gap:8px; grid-template-columns:repeat(2,minmax(0,1fr)) }
 .searchActions,#vocalTools { justify-content:space-between; margin:10px 0; flex-wrap:wrap }
 #searchLyrics,#recognize { color:#f6f6f7; background:#28292e; padding:7px 14px; border-radius:5px; font-size:14px; font-weight:500 }

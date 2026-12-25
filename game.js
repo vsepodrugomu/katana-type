@@ -127,13 +127,17 @@ function paintEntry() {
       span.textContent=letter;
       return span;
     });
-    const caret=document.createElement("span");
-    caret.className="caret";
+    // Fixed zero-width stops let a key move the cursor without reflowing the text.
+    const stops=Array.from({length:glyphs.length+1},(_,i)=>{
+      const stop=document.createElement("span");
+      stop.className=i===0 ? "caretStop caret" : "caretStop";
+      return stop;
+    });
     current.classList.add("active");
-    current.replaceChildren(caret,...glyphs);
-    entryView={word:current,glyphs,caret,entry:"",extra:null};
+    current.replaceChildren(stops[0],...glyphs.flatMap((glyph,i)=>[glyph,stops[i+1]]));
+    entryView={word:current,glyphs,stops,entry:"",extra:null};
   }
-  const {glyphs,caret,entry}=entryView;
+  const {glyphs,stops,entry}=entryView;
   const next=round.entry;
   if (entry===next) return;
   // Round appends or erases a character. Restoring a word starts from "".
@@ -151,7 +155,11 @@ function paintEntry() {
       char.append(actual);
     }
   }
-  if (length!==Math.min(entry.length,glyphs.length)) current.insertBefore(caret,glyphs[length] || null);
+  const before=Math.min(entry.length,glyphs.length);
+  if (length!==before) {
+    stops[before].classList.remove("caret");
+    stops[length].classList.add("caret");
+  }
   if (next.length>glyphs.length) {
     if (!entryView.extra) {
       entryView.extra=document.createElement("span");
@@ -252,7 +260,7 @@ function enter(char) {
   if (finished || pausedAt !== null) return;
   const now = performance.now();
   if (round.song) {
-    if (round.song.audio.paused) return;
+    if (round.song.audio.paused || (round.song.audio.service==="YouTube" && round.song.audio.waiting)) return;
     if (round.loop?.b && round.elapsed()>=round.loop.b) updateTrack();
     if (char!=="Backspace" && (!round.target || round.elapsed() < round.opens)) return;
   }

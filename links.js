@@ -6,12 +6,32 @@ function trackLink(input) {
   if (/[\u0000-\u001f\\]/.test(input)) return null;
   if (/^(?:(?:m|www|on)\.)?(?:soundcloud\.com|vk\.(?:ru|com)|music\.yandex\.[a-z]+)\//i.test(input))
     input="https://"+input;
+  if (/^(?:(?:www|m|music)\.)?(?:youtube\.com|youtu\.be)\//i.test(input)) input="https://"+input;
   let url;
   try { url = new URL(input.trim()); } catch { return null; }
   if (url.protocol!=="https:" || url.port || url.username || url.password) return null;
   const host=url.hostname.replace(/^www\./,"");
+  // Accept a shared player URL only when it wraps a recognized track.
+  if (host==="w.soundcloud.com" && /^\/player\/?$/.test(url.pathname)) {
+    const target=url.searchParams.get("url") || "";
+    if (!/^https:\/\/(?:(?:www|m|on)\.)?soundcloud\.com\//i.test(target)) return null;
+    const wrapped=trackLink(target);
+    return wrapped?.service==="SoundCloud" ? wrapped : null;
+  }
+  if (/^music\.yandex\.(ru|com|by|kz|uz|net)$/.test(host))
+    url.pathname=url.pathname.replace(/^\/iframe\/(album\/\d+\/track\/\d+\/?$)/,"/$1");
+  if (/^(m\.)?vk\.(com|ru)$/.test(host)) {
+    const audio=(url.searchParams.get("z") || "").match(/^(audio-?\d+_\d+(?:_[\w-]+)?)(?:\/|$)/);
+    if (audio) { url.pathname="/"+audio[1]; url.search=""; }
+  }
   const path=url.pathname.replace(/\/$/,"");
   let service;
+  if (["youtube.com","m.youtube.com","music.youtube.com","youtu.be","youtube-nocookie.com"].includes(host)) {
+    const id=host==="youtu.be" ? path.slice(1) : path==="/watch" ? url.searchParams.get("v") :
+      path.match(/^\/(?:shorts|embed|live)\/([\w-]{11})$/)?.[1];
+    if (!id || !/^[\w-]{11}$/.test(id)) return null;
+    return {service:"YouTube",href:"https://www.youtube.com/watch?v="+id,id};
+  }
   if ((host==="open.spotify.com" && /^\/(?:intl-[a-z-]+\/)?track\/[a-zA-Z0-9]{22}$/.test(path)) ||
       (host==="spotify.link" && /^\/[\w-]+$/.test(path))) service="Spotify";
   if ((/^(m\.)?soundcloud\.com$/.test(host) && /^\/[\w-]+\/[\w-]+(\/s-[\w-]+)?$/.test(path) &&
@@ -21,8 +41,7 @@ function trackLink(input) {
       /^\/(?:album\/\d+\/)?track\/\d+$/.test(path)) service="Яндекс Музыка";
   if (/^(m\.)?vk\.(com|ru)$/.test(host) &&
       (/^\/audio-?\d+_\d+(_[\w-]+)?$/.test(path) ||
-       /^\/music\/(?:track|song)\/[\w-]+$/.test(path) ||
-       (/^\/(?:music|audios?-?\d*)$/.test(path) && /^audio-?\d+_\d+/.test(url.searchParams.get("z")||""))))
+       /^\/music\/(?:track|song)\/[\w-]+$/.test(path)))
     service="VK Музыка";
   if (service==="SoundCloud" && host!=="on.soundcloud.com") {
     url.hostname="soundcloud.com";
@@ -37,6 +56,7 @@ function trackLink(input) {
 }
 
 function sharedLink(text) {
+  if (typeof text!=="string") return "";
   if (trackLink(text)) return text.trim();
   const found=text.match(/https:\/\/[^\s<>"«»]+/ig) || [];
   if (found.length!==1) return text;
@@ -86,6 +106,8 @@ class StreamTrack {
     if (!this.disposed) this.send("volume",active ? 1 : this.level);
   }
   get currentTime() {
+    const native=this.readPosition?.();
+    if (Number.isFinite(native)) return Math.max(0,Math.min(this.duration,native+this.offset));
     const delta=this.paused || this.waiting ? 0 : Math.min(.25,(performance.now()-this.updated)/1000);
     return Math.max(0,Math.min(this.duration,this.position+this.offset+delta));
   }
@@ -98,17 +120,33 @@ class StreamTrack {
   adjust(seconds) { this.offset+=seconds; }
   report(state) {
     if (this.disposed) return;
-    if (state.error) { this.error=true; this.paused=true; return; }
-    if (state.blocked) { this.blocked=true; this.paused=true; return; }
-    if (typeof state.paused==="boolean") this.paused=state.paused;
-    if (Number.isFinite(state.position)) {
-      this.position=state.position;
-      this.updated=performance.now();
+    if (state.error || state.blocked) {
+      clearTimeout(this.timeout);
+      this.error=!!state.error;
+      this.blocked=!!state.blocked;
       this.waiting=false;
-      this.onPosition?.(state.position);
+      this.paused=true;
+      return;
     }
-    if (state.ended) this.ended=true;
-    if (!this.paused && !this.waiting) this.blocked=false;
+    if (this.error) return;
+    if (state.paused && !this.paused && !Number.isFinite(state.position))
+      this.position=this.currentTime-this.offset;
+    if (typeof state.paused==="boolean") this.paused=state.paused;
+    if (state.paused || state.ended) {
+      this.waiting=false;
+      clearTimeout(this.timeout);
+    }
+    if (Number.isFinite(state.position)) {
+      this.position=Math.max(0,Math.min(this.duration ?? Infinity,state.position));
+      this.updated=performance.now();
+      this.waiting=!!state.waiting && !this.paused;
+      this.onPosition?.(this.position);
+    }
+    if (typeof state.ended==="boolean") this.ended=state.ended;
+    if (!this.paused && !this.waiting) {
+      clearTimeout(this.timeout);
+      this.blocked=false;
+    }
   }
   async play() {
     if (this.disposed || this.error) return;
@@ -122,6 +160,7 @@ class StreamTrack {
     },12000);
   }
   pause() {
+    if (!this.paused) this.position=this.currentTime-this.offset;
     clearTimeout(this.timeout);
     this.paused=true;
     this.waiting=false;

@@ -207,11 +207,36 @@ function mp3(version, frames) {
     bytes.writeUInt32BE(n);
     return bytes;
   }
-  const bytes = Buffer.concat(Object.entries(frames).map(([id,body]) =>
-    Buffer.concat([Buffer.from(id),int(body.length),Buffer.alloc(2),body])));
+  const entries=Array.isArray(frames) ? frames : Object.entries(frames);
+  const bytes = Buffer.concat(entries.map(([id,body]) => {
+    const size=version===4 ? int((body.length>>7)*256+(body.length&127)) : int(body.length);
+    return Buffer.concat([Buffer.from(id),version===2 ? size.slice(1) : size,Buffer.alloc(version===2 ? 0 : 2),body]);
+  }));
   const size = bytes.length;
   return new Blob(["ID3",Buffer.from([version,0,0,0,0,size>>7,size&127]),bytes]);
 }
+
+test("ID3 pictures prefer a front cover and skip encoded descriptions",async()=>{
+  const png=Buffer.from([137,80,78,71,13,10,26,10,...Buffer.alloc(200)]);
+  const front=Buffer.concat([Buffer.from("\x01image/png\0\x03"),Buffer.from("\ufeffАльбом\0","utf16le"),png]);
+  const back=Buffer.concat([Buffer.from("\x03image/jpeg\0\x04\0"),Buffer.from([255,216,255,1])]);
+  for (const version of [3,4]) {
+    const file=mp3(version,[["APIC",back],["APIC",front],["TIT2",Buffer.from("\x03Test")]]);
+    const tags=await MP3.read(file);
+    assert.equal(tags.title,"Test");
+    assert.equal(tags.cover.mime,"image/png");
+    assert.deepEqual(tags.cover.bytes,new Uint8Array(png));
+  }
+  const pic=Buffer.concat([Buffer.from("\0PNG\x03\0"),png]);
+  assert.equal((await MP3.read(mp3(2,{PIC:pic}))).cover.mime,"image/png");
+});
+test("invalid or linked pictures do not replace the song metadata",async()=>{
+  for (const image of ["\x03-->\0\x03\0https://example.org/a.jpg","\0image/png\0\x03\0junk","\x02bad"]) {
+    const tags=await MP3.read(mp3(3,{APIC:Buffer.from(image),TIT2:Buffer.from("\x03Song")}));
+    assert.equal(tags.cover,undefined);
+    assert.equal(tags.title,"Song");
+  }
+});
 
 test("MP3 ID3v2.3 reads UTF-16 lyrics and UTF-8 track info", async () => {
   const file = mp3(3,{
@@ -334,4 +359,46 @@ test("bilingual voice anchors match contractions and stressed vowels, keeping di
   assert.ok(SongSearch.voiceQuality(heard.words,"ru")>SongSearch.voiceQuality(heard.words,"en"));
   assert.equal(SongSearch.languageHint("Love this city"),"en");
   assert.equal(SongSearch.languageHint("Здравствуй мир"),"ru");
+});
+
+test("recognition skips quiet edges but restores track time and keeps short pauses",async()=>{
+  const filter=require("./vocal-filter.js");
+  const audio=new Float32Array(16000*6);
+  audio.fill(.1,16000*2,16000*2.5);
+  audio.fill(-.15,16000*3,16000*3.5);
+  for (const clean of [true,false]) {
+    const {leadMs,bytes}=await filter.prepare(audio,null,clean);
+    assert.equal(leadMs,1800);
+    assert.equal(bytes.length,44+1900*32);
+    const text=toLyrics("[00:00:00.200 --> 00:00:00.700] Проверка\n[00:00:01.200 --> 00:00:01.700] звука",leadMs);
+    const heard=parse(text,6000,{lower:true,strip:true});
+    const aligned=SongSearch.align(parse("Проверка звука",6000,{}),heard);
+    assert.deepEqual(aligned.starts,[2000,3000]);
+    assert.deepEqual(aligned.ends,[2500,3500]);
+    assert.equal(aligned.coverage,1);
+    assert.equal(SongSearch.align(parse("Проверка записи",6000,{}),heard),null);
+  }
+  assert.throws(()=>recognize(".",new Uint8Array(8),"en",()=>{},true,-1),TypeError);
+});
+
+test("voice preparation rejects a click and keeps audio from a single stereo channel",async()=>{
+  const filter=require("./vocal-filter.js");
+  const quiet=new Float32Array(32000);
+  quiet[120]=1;
+  assert.equal(await filter.prepare(quiet,null,true),null);
+  const channel=new Float32Array(32000);
+  channel.fill(.1,16000,22000);
+  const track=await filter.prepare(new Float32Array(32000),channel,false);
+  assert.equal(track.leadMs,800);
+  assert.equal(channel[16000],Math.fround(.1));
+});
+
+test("an exact long transcript keeps timestamps without a quadratic alignment table",()=>{
+  const raw=Array.from({length:3200},(_,i)=>"word"+i).join(" ");
+  const timed=parse("[00:02]"+raw,1200000,{});
+  const times=SongSearch.align(parse(raw,1200000,{}),timed);
+  assert.equal(times.coverage,1);
+  assert.deepEqual(times.starts,timed.starts);
+  assert.notEqual(times.starts,timed.starts);
+  assert.equal(SongSearch.align(parse(raw,1200000,{}),{...timed,ends:timed.ends.map(()=>0)}),null);
 });

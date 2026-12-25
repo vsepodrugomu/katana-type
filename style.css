@@ -119,10 +119,11 @@ main { width:min(84vw,1160px); min-width: 0; position: relative; }
 [data-face=Dot] :is(.word,.strike):lang(en) { letter-spacing:calc(.065em + var(--track)) }
 .word { white-space: pre; position: relative; }
 .active { color:var(--active) }
-.glyph { display:inline-block; transform-origin:60% 50% }
+.glyph { position:relative; display:inline-block; transform-origin:60% 50% }
 .typed { color:var(--typed) }
 @media (prefers-reduced-motion:no-preference) {
   [data-letters=ink] .glyph.typed { animation:ink 75ms ease-out }
+  [data-letters=bounce] .glyph.typed { animation:bounce 75ms ease-out }
   [data-letters=blade] .glyph.typed { position:relative; animation:cutLetter 115ms ease-out }
   [data-letters=blade] .glyph.typed::after {
     content:""; position:absolute; pointer-events:none; left:-15%; width:135%; top:53%; height:.055em;
@@ -133,7 +134,7 @@ main { width:min(84vw,1160px); min-width: 0; position: relative; }
   [data-letters=stamp] .glyph.typed { animation:stamp 105ms ease-out }
   [data-letters=glitch] .glyph.typed { animation:glitch 110ms steps(2,end) }
   [data-letters=shine] .glyph.typed { animation:shine 170ms ease-out }
-  html:not([data-letters=none]) :is(.error,.extra) { animation:miss 150ms ease-out }
+  html:not([data-letters=none])[data-error-style=hint] :is(.error,.extra) { animation:miss 85ms ease-out }
 }
 @keyframes cutLetter {
   0% { transform:skewX(-16deg) translateX(.09em); color:var(--blade) }
@@ -161,9 +162,13 @@ main { width:min(84vw,1160px); min-width: 0; position: relative; }
   0%,20% { text-shadow:0 0 .09em var(--blade),0 0 .28em var(--typed),0 0 .5em var(--slash) }
   100% { text-shadow:0 0 0 transparent }
 }
-@keyframes ink {
+@keyframes bounce {
   0% { transform:translateY(-.035em) scale(1.06) }
   100% { transform:none }
+}
+@keyframes ink {
+  0%,100% { color:var(--typed) }
+  40% { color:color-mix(in srgb,var(--typed) 78%,var(--accent)) }
 }
 @keyframes miss {
   25% { transform:translateX(-.07em) }
@@ -174,9 +179,14 @@ main { width:min(84vw,1160px); min-width: 0; position: relative; }
 .error::after { position:absolute; content:attr(data-expected); top:.01em; left:0; width:100%; text-align:center; font-size:.48em; line-height:1; color:#ddd; letter-spacing:0 }
 [data-face=Dot] #words:lang(ru) .error::after { left:.26em }
 .bad { position:absolute; left:0; width:100%; text-align:center; top:50%; transform:translateY(-50%); color: #ff737a; text-decoration: underline 2px; text-underline-offset: .15em; }
+[data-error-style=underline] .error { color:var(--active); text-decoration:underline .075em var(--mistake); text-underline-offset:.13em }
+[data-error-style=red] .error { color:#ff454f }
+:is([data-error-style=underline],[data-error-style=red]) .error::after,
+:is([data-error-style=underline],[data-error-style=red]) .bad { display:none }
 .skipped { color:var(--mistake); text-decoration:underline; text-underline-offset:.16em; text-decoration-thickness:.065em }
-.caret { display: inline-block; vertical-align: middle; position: relative; width: 0 }
-.caret::before {
+.caret,.caretStop { display: inline-block; vertical-align: middle; position: relative; width: 0 }
+.caretStop:not(.caret) { visibility:hidden }
+.caret::before,.caretStop::before {
   content: ""; height: 1em; width: 3px;
   background-color:var(--caret); position:absolute; left:-2px; top:-.5em;
 }

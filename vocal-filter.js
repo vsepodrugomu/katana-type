@@ -101,7 +101,64 @@ const VoiceFilter = (() => {
     }
     return bytes;
   }
-  return {isolate,wav};
+  // Three band levels per 100 ms from the 16 kHz copy already provided for
+  // recognition. No audio samples are retained for the visual effect.
+  function toneBands(left,right) {
+    const bands=new Uint8Array(3*Math.ceil(left.length/1600));
+    let low=0,body=0;
+    for(let i=0,k=0;i<left.length;i+=1600,k+=3) {
+      let bass=0,mid=0,high=0;
+      const end=Math.min(left.length,i+1600);
+      for(let j=i;j<end;j++){
+        const s=right ? (left[j]+right[j])*.5 : left[j];
+        low+=.068*(s-low);
+        body+=.63*(s-body);
+        bass+=low*low;
+        mid+=(body-low)**2;
+        high+=(s-body)**2;
+      }
+      const level=(sum,gain)=>Math.min(255,255*Math.sqrt(sum/(end-i))*gain);
+      bands[k]=level(bass,5);
+      bands[k+1]=level(mid,5);
+      bands[k+2]=level(high,9);
+    }
+    return bands;
+  }
+
+  async function prepare(left,right,clean,progress,includeBands=false) {
+    // A single click in an otherwise silent file shouldn't trigger Whisper.
+    // Trim only quiet edges. Internal pauses remain part of the track clock.
+    let first=-1,last=-1, audible=0;
+    for (let i=0;i<left.length;i++) {
+      if (Math.abs(left[i])>.001 || (right && Math.abs(right[i])>.001)) {
+        if (first===-1) first=i;
+        last=i;
+        audible++;
+      }
+    }
+    if (audible<80) return null;
+    const bands=includeBands ? toneBands(left,right) : null;
+    const leadMs=Math.max(0,Math.floor(first/16)-200);
+    const stop=last+1+3200;
+    left=left.subarray(leadMs*16,stop);
+    right=right?.subarray(leadMs*16,stop);
+    const mono=clean ? await isolate(left,right,progress) :
+      right ? left.map((sample,i)=>(sample+right[i])*.5) : left;
+    if (!mono || !mono.some(v=>Math.abs(v)>.0001)) return null;
+    return {bytes:wav(mono),leadMs,bands};
+  }
+  return {isolate,wav,prepare,toneBands};
 })();
 
 if (typeof module!=="undefined") module.exports=VoiceFilter;
+else if (typeof window==="undefined") {
+  self.onmessage=async({data:{left,right,clean,includeBands}})=>{
+    try {
+      const clip=await VoiceFilter.prepare(left,right,clean,percent=>{
+        self.postMessage({percent});
+        return true;
+      },includeBands);
+      self.postMessage({clip},clip ? [clip.bytes.buffer] : []);
+    } catch { self.postMessage({failed:true}); }
+  };
+}

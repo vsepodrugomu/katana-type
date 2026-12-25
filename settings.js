@@ -21,7 +21,7 @@ const decodeTheme = name => Object.fromEntries(themes[name].split(" ").map((hex,
 const defaults = {
   ...decodeTheme("Ронин"), axeGrip:"#c4a37c", axeBlade:"#43373a", typeface:"Jet", size:100, spacing:0, gap:68, cursor:"bar",
   songCursor:true, weapon:"katana", showWeapon:true, finishFX:"auto", uiFont:"Plex", uiMotion:"soft",
-  letters:"ink", voice:"steel", volume:80, pitch:100, particles:true, sounds:true,
+  errorStyle:"hint", letters:"ink", voice:"steel", volume:80, pitch:100, particles:true, sounds:true,
   auto:false, hints:true, length:"all", pack:"common",
   rhythm:reducedMotion.matches ? "off" : "sparks", rhythmLevel:65, weather:"off", density:45
 };
@@ -48,7 +48,11 @@ function applyAppearance() {
   root.dataset.face = p.typeface;
   root.dataset.cursor = p.cursor;
   root.dataset.letters=p.letters;
+  root.dataset.errorStyle=p.errorStyle;
   root.dataset.motion=p.uiMotion;
+  setValue("rhythmInfo",p.rhythm==="water" ?
+    "Круги расходятся от букв. Бас и высокие частоты меняют цвет. Без доступа к звуку цвет зависит от названия трека." :
+    "В песне эффект реагирует на бас и верные нажатия. Фон виден во всех режимах.");
   root.style.setProperty("--ui",(p.uiFont==="system" ? "" : p.uiFont+",")+'"Segoe UI",Arial,sans-serif');
   Arsenal.sync();
   root.classList.toggle("light", luminance(p.background) > .32);
@@ -80,7 +84,18 @@ function sampleWords() {
   }
   const caret=document.createElement("span");
   caret.className="caret";
-  word.append(caret,word.dataset.text.slice(2));
+  const showError=!$("textPanel").hidden;
+  if (showError) {
+    const glyph=document.createElement("span");
+    glyph.className="glyph error";
+    glyph.textContent=glyph.dataset.expected=word.dataset.text[2];
+    const actual=document.createElement("span");
+    actual.className="bad";
+    actual.textContent=ru ? "р" : "r";
+    glyph.append(actual);
+    word.append(glyph);
+  }
+  word.append(caret,word.dataset.text.slice(showError ? 3 : 2));
   $("sampleNext").textContent = ru ? "ветер" : "wind";
   $("counts").textContent = preferences.numbers ?
     "Фразы с числами · Русский — "+NumberPhrases.templates("ru",preferences.length,preferences.pack).length+
@@ -179,7 +194,7 @@ function setupSettings() {
       }
       $("panels").scrollTop = 0;
       $("timerPreview").hidden=tab.dataset.panel!=="sword";
-      if (tab.dataset.panel==="textPanel") sampleWords();
+      sampleWords();
       Visuals.sync();
     };
   }

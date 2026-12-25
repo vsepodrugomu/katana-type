@@ -19,18 +19,33 @@ function sample() {
   if (!media || !Number.isFinite(media.duration) || media.duration<=0) return;
   const meta=navigator.mediaSession?.metadata;
   const tag=name=>document.querySelector('meta[property="'+name+'"]')?.content;
+  let cover="";
+  const artwork=meta?.artwork || [];
+  for (const src of [...artwork.map(item=>item.src).reverse(),tag("og:image:secure_url"),tag("og:image"),tag("twitter:image")]) {
+    if (!src || src.length>4096) continue;
+    try {
+      const url=new URL(src,document.baseURI);
+      if (url.protocol==="https:") { cover=url.href; break; }
+    } catch { /* Skip malformed metadata. */ }
+  }
   const state={
     title:(meta?.title || tag("og:title") || document.title || "").slice(0,200),
     artist:(meta?.artist || tag("music:musician") || "").slice(0,150),
-    duration:media.duration,position:media.currentTime,paused:media.paused,ended:media.ended
+    cover,
+    duration:media.duration,position:media.currentTime,paused:media.paused,ended:media.ended,
+    waiting:!media.paused && (media.seeking || media.readyState<3)
   };
   const key=JSON.stringify(state);
   if (last!==key) { last=key; send(state); }
 }
-document.addEventListener("play",event=>{
-  if (event.target instanceof HTMLMediaElement) { useMedia(event.target); sample(); }
-},true);
-setInterval(sample,125);
+for (const name of ["play","playing","pause","waiting","seeked","ended","loadedmetadata"]) {
+  document.addEventListener(name,event=>{
+    if (!(event.target instanceof HTMLMediaElement)) return;
+    if (name==="play" || name==="playing" || !media) useMedia(event.target);
+    if (event.target===media) sample();
+  },true);
+}
+setInterval(sample,100);
 ipcRenderer.on("web:command",(_,action,value)=>{
   if (action==="volume" && Number.isFinite(value)) {
     volume=Math.min(1,Math.max(0,value));

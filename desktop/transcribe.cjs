@@ -9,9 +9,9 @@ function format(ms) {
     (ms % 60000 / 1000).toFixed(3).padStart(6,"0") + "]";
 }
 
-function toLyrics(output) {
+function toLyrics(output,leadMs=0) {
   const pattern = /^\[(\d+):(\d+):(\d+\.\d+) --> (\d+):(\d+):(\d+\.\d+)\]\s*(.+)$/;
-  const time = (m,i) => Math.round((Number(m[i])*3600 + Number(m[i+1])*60 + Number(m[i+2]))*1000);
+  const time = (m,i) => leadMs+Math.round((Number(m[i])*3600 + Number(m[i+1])*60 + Number(m[i+2]))*1000);
   const words = [];
   for (const line of output.split(/\r?\n/)) {
     const m = pattern.exec(line);
@@ -31,7 +31,7 @@ function toLyrics(output) {
   for (const [i,word] of words.entries()) {
     lines.push(format(word.start) + " " + word.value);
     const next = words[i+1];
-    if (word.end > word.start && (!next || next.start - word.end > 800))
+    if (word.end > word.start && (!next || next.start - word.end >= 120))
       lines.push(format(word.end));
   }
   return lines.join("\n");
@@ -39,12 +39,13 @@ function toLyrics(output) {
 
 // The renderer can only supply audio bytes and a language. No filesystem
 // paths or command-line options are accepted across the sandbox boundary.
-function recognize(dir, bytes, lang, progress) {
+function recognize(dir, bytes, lang, progress, fast=false, leadMs=0) {
   if (!(bytes instanceof Uint8Array) || bytes.byteLength > 128*1024*1024 ||
-      !["ru","en","auto"].includes(lang)) throw new TypeError("Invalid voice input");
+      !Number.isSafeInteger(leadMs) || leadMs<0 || leadMs>1800000 || !["ru","en","auto"].includes(lang)) throw new TypeError("Invalid voice input");
   const threads = String(Math.max(1,Math.min(8,os.availableParallelism()-1)));
   const child = spawn(path.join(dir,process.platform==="win32" ? "whisper-cli.exe" : "whisper-cli"), [
     "-m","ggml-small-q5_1.bin","-l",lang,"-t",threads,"-ml","1","-sow","-sns",
+    ...(fast===true ? ["-bs","1","-bo","1"] : []),
     "-pp","-of","transcript","-f","-"
   ],{cwd:dir,windowsHide:true,stdio:["pipe","pipe","pipe"]});
   let output = "";
@@ -62,7 +63,7 @@ function recognize(dir, bytes, lang, progress) {
     child.once("error",reject);
     child.once("close",code => {
       if (code !== 0) reject(new Error("Voice engine exited: " + code));
-      else resolve(toLyrics(output));
+      else resolve(toLyrics(output,leadMs));
     });
     child.stdin.on("error",err => {
       if (err.code !== "EPIPE") reject(err);

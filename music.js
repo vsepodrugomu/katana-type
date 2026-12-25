@@ -9,6 +9,35 @@ let recognizing = false,voiceJob;
 let revision = 0;
 let linkMode = false, openedLink, linkVersion = 0;
 const sourceDrafts = new Map();
+function paintCover(id,audio) {
+  const img=$(id), cover=audio?.cover || null;
+  if (img.art===cover) return;
+  if (img.localURL) URL.revokeObjectURL(img.localURL);
+  img.art=cover;
+  img.hidden=true;
+  img.localURL=null;
+  img.removeAttribute("src");
+  if (!cover) return;
+  const src=typeof cover==="string" ? cover :
+    (img.localURL=URL.createObjectURL(new Blob([cover.bytes],{type:cover.mime})));
+  img.onload=()=>{ if (img.art===cover && img.naturalWidth) img.hidden=false; };
+  img.onerror=()=>{ if (img.art===cover) img.hidden=true; };
+  img.src=src;
+}
+function updateCover(audio,cover) {
+  if (!cover || audio.disposed) return;
+  if (typeof cover==="string") {
+    if (cover.length>4096 || !/^https:\/\//i.test(cover)) return;
+    let url;
+    try { url=new URL(cover); } catch { return; }
+    if (url.username || url.password || url.port ||
+        !/(^i\.ytimg\.com$|\.(sndcdn\.com|userapi\.com|vk\.com|vk\.ru|vkuser\.net|vk-cdn\.net|vkuserphoto\.ru|yandex\.net|yandex\.ru|yandex\.com|yastatic\.net)$)/i.test(url.hostname)) return;
+  } else if (!(cover.bytes instanceof Uint8Array) || !cover.mime?.startsWith("image/")) return;
+  audio.cover=cover;
+  if (draft?.audio===audio) paintCover("setupCover",audio);
+  if (round.song?.audio===audio && !finished) paintCover("liveCover",audio);
+}
+
 function setMusicVolume(value) {
   const percent=Number.isFinite(value) ? Math.min(100,Math.max(0,Math.round(value))) : 70;
   preferences.trackVolume=percent;
@@ -43,11 +72,15 @@ function cancelSearch() {
 }
 
 function preview(message) {
+  paintCover("setupCover",draft?.audio);
+  const video=draft?.audio?.service==="YouTube";
+  for (const id of ["vocalTools","cleanLabel","scanHint","voicePrivacy"]) $(id).hidden=video || !window.vocal;
   if (message !== undefined) setValue("lyricStatus", message);
   $("markTools").hidden = $("markLine").hidden = linkMode || !draft?.ready;
   setup.classList.toggle("loaded",!!draft?.ready);
+  $("lookupSettings").querySelector("summary").textContent=video ? "Настроить поиск" : "Настроить поиск и распознавание";
   if (!draft?.ready || linkMode) $("monitorCue").replaceChildren();
-  $("recognize").disabled = !draft?.ready || $("vocalLanguage").value === "off";
+  $("recognize").disabled = video || !draft?.ready || $("vocalLanguage").value === "off";
   if (!recognizing) setValue("recognize",editor.value.trim() ? "Сверить с вокалом" : "Распознать вокал");
   if (!recognizing && draft?.audio?.error) $("recognize").disabled=true;
   const ready = draft?.ready && !!draft.audio.external === linkMode &&
@@ -106,41 +139,55 @@ function applyTiming(reference,source,threshold) {
   return true;
 }
 
-function unfiltered(clip) {
-  const left=clip.getChannelData(0);
-  if (clip.numberOfChannels<2) return VoiceFilter.wav(left);
-  const right=clip.getChannelData(1);
-  return VoiceFilter.wav(left.map((sample,i)=>(sample+right[i])/2));
+// The audio handle and the original playback buffer stay on the main thread.
+async function processVoice(left,right,clean,signal,includeBands=false) {
+  signal.throwIfAborted();
+  const progress=percent=>{
+    if (signal.aborted) return false;
+    setValue("lyricStatus","Приглушаем аккомпанемент · "+percent+"%");
+    return true;
+  };
+  let worker;
+  try {
+    worker=new Worker("vocal-filter.js");
+  } catch {
+    return VoiceFilter.prepare(left,right,clean,progress,includeBands);
+  }
+  let abort;
+  try {
+    const result=await new Promise((resolve,reject)=>{
+      abort=()=>reject(signal.reason);
+      signal.addEventListener("abort",abort,{once:true});
+      worker.onmessage=({data})=>{
+        if (data.failed) reject(new Error("Filter failed"));
+        else if (data.percent!==undefined) progress(data.percent);
+        else resolve(data.clip);
+      };
+      worker.onerror=e=>{e.preventDefault();reject(new Error("Worker unavailable"));};
+      worker.postMessage({left,right,clean,includeBands});
+    });
+    signal.throwIfAborted();
+    if (result) setValue("lyricStatus","Распознаём вокал на компьютере…");
+    return result;
+  } catch {
+    signal.throwIfAborted();
+    return VoiceFilter.prepare(left,right,clean,progress,includeBands);
+  } finally {
+    worker.terminate();
+    signal.removeEventListener("abort",abort);
+  }
 }
 
-async function prepareVocal(bytes,version,item=null) {
-  // Whisper can hallucinate short phrases even on completely silent MP3s.
-  const clip = item ? await TrackView.decode(item) :
-    await new OfflineAudioContext(1,1,16000).decodeAudioData(bytes.slice().buffer);
-  let audible=false;
-  for (let c=0;c<clip.numberOfChannels && !audible;c++) {
-    const channel = clip.getChannelData(c);
-    audible=channel.some(sample=>Math.abs(sample)>.001);
-  }
-  if (!audible || version!==revision) return null;
-  if (!$("cleanVoice").checked) return unfiltered(clip);
-  const mono=await VoiceFilter.isolate(clip.getChannelData(0),
-    clip.numberOfChannels>1 ? clip.getChannelData(1) : null,percent=>{
-      if (version!==revision) return false;
-      setValue("lyricStatus","Приглушаем аккомпанемент · "+percent+"%");
-      return true;
-    });
-  if (!mono || version!==revision) return null;
-  setValue("lyricStatus","Распознаём вокал на компьютере…");
-  return VoiceFilter.wav(mono);
+function prepareVocal(clip,clean,signal,includeBands=false) {
+  return processVoice(clip.getChannelData(0),clip.numberOfChannels>1 ? clip.getChannelData(1) : null,clean,signal,includeBands);
 }
 
 function canAnalyze() {
-  return draft?.ready && window.vocal && $("vocalLanguage").value!=="off" &&
+  return draft?.ready && draft.audio.service!=="YouTube" && window.vocal && $("vocalLanguage").value!=="off" &&
     (draft.file || (draft.audio.external && window.vocal.playerAudio));
 }
 
-async function prepareLink(item,version,signal) {
+async function prepareLink(item,clean,signal) {
   const audio=item.audio;
   audio.pause();
   if (audio.service==="MP3") {
@@ -148,8 +195,10 @@ async function prepareLink(item,version,signal) {
     const bytes=await window.vocal.directMP3(item.href);
     signal.throwIfAborted();
     if (bytes?.length) {
-      try { return await prepareVocal(bytes,version); }
-      catch { signal.throwIfAborted(); }
+      try {
+        const clip=await new OfflineAudioContext(1,1,16000).decodeAudioData(bytes.slice().buffer);
+        return await prepareVocal(clip,clean,signal,true);
+      } catch { signal.throwIfAborted(); }
     }
   }
   monitor.pause();
@@ -160,16 +209,8 @@ async function prepareLink(item,version,signal) {
     setValue("lyricStatus","Слушаем трек · "+clockText(position)+" / "+clockText(audio.duration)+" · не перематывайте");
   });
   signal.throwIfAborted();
-  if (!samples.some(v=>Math.abs(v)>.001)) return null;
   $("voiceProgress").removeAttribute("value");
-  const mono=$("cleanVoice").checked ? await VoiceFilter.isolate(samples,null,n=>{
-    if (signal.aborted) return false;
-    setValue("lyricStatus","Приглушаем аккомпанемент · "+n+"%");
-    return true;
-  }) : samples;
-  signal.throwIfAborted();
-  setValue("lyricStatus","Распознаём вокал на компьютере…");
-  return VoiceFilter.wav(mono);
+  return processVoice(samples,null,clean,signal,true);
 }
 
 async function recognizeVocal(align=false) {
@@ -180,12 +221,15 @@ async function recognizeVocal(align=false) {
   const item=draft;
   const {file}=item;
   const language=chosen==="auto" && align ? SongSearch.languageHint(item.data.words.join(" ")) : chosen;
-  const key=language+"-"+$("cleanVoice").checked;
-  // Reuse a transcription only for this exact open track and analysis configuration.
-  const cached=item.transcript;
-  if (align && cached && (cached.key===key || (chosen==="auto" && cached.key==="auto-"+$("cleanVoice").checked))) {
-    if (applyTiming(cached.heard,"Whisper",.35)) return;
-    if (cached.key===key && cached.checkedText===editor.value) return preview("Мало совпадений. Проверьте текст или смените язык и фильтр.");
+  const clean=$("cleanVoice").checked;
+  const key=language+"-"+clean;
+  // Keep the text, never the audio, for each language/filter pair on this track.
+  const transcripts=item.transcripts ??= new Map();
+  const cached=transcripts.get(key) || (chosen==="auto" && transcripts.get("auto-"+clean));
+  if (cached) {
+    if (!align && !cached.fast) return loadText(cached.value,"Whisper · Используем готовую расшифровку.");
+    if (align && applyTiming(cached.heard,"Whisper",.35)) return;
+    if (align && cached.checkedText===editor.value) return preview("Мало совпадений. Проверьте текст или смените язык и фильтр.");
   }
   if (file?.size > 128*1024*1024 || draft.audio.duration > 1800)
     return preview("Для распознавания нужен трек до 30 минут и 128 МБ. Можно вставить текст.");
@@ -196,49 +240,49 @@ async function recognizeVocal(align=false) {
   setValue("recognize","Отменить");
   preview(align?"Сопоставляем текст с вокалом…":"Распознаём вокал на компьютере… Можно сразу вставить свой текст.");
   try {
-    const prepared=file ? await prepareVocal(null,version,item) :
-      await prepareLink(draft,version,job.signal);
+    const clip=file ? await TrackView.decode(item) : null;
+    job.signal.throwIfAborted();
+    const prepared=file ? await prepareVocal(clip,clean,job.signal) :
+      await prepareLink(item,clean,job.signal);
     if (version !== revision) return;
     if (!prepared) return preview(file ? "В записи тишина. Выберите другой MP3 или вставьте текст." :
       "Плеер не передал слышимый звук. Используйте MP3 или метки LRC.");
+    if (prepared.bands) item.audio.bands=prepared.bands;
     const candidates=[];
     const original=align && Lyrics.parse(editor.value,item.audio.duration*1000,{
       lower:$("lower").checked,strip:$("strip").checked
     });
-    async function listen(bytes,lang) {
-      const value=await window.vocal.recognize(bytes,lang);
+    const hint=chosen==="auto" && !align ? SongSearch.languageHint($("title").value) : "auto";
+    async function listen({bytes,leadMs},lang,fast) {
+      const value=await window.vocal.recognize(bytes,lang,fast,leadMs);
       if (version!==revision || !value) return;
       const heard=Lyrics.parse(value,item.audio.duration*1000,{strip:true,lower:true});
       if(!heard.words.length) return;
       const times=align && SongSearch.align(original,heard,.35);
-      const quality=SongSearch.voiceQuality(heard.words,lang);
-      candidates.push({value,heard,times,quality});
+      const quality=SongSearch.voiceQuality(heard.words,hint==="auto" ? lang : hint);
+      candidates.push({value,heard,times,quality,fast});
     }
-    await listen(prepared,language);
+    await listen(prepared,language,align);
     if(version!==revision) return;
     const first=candidates[0];
-    const hint=chosen==="auto" && !align ? SongSearch.languageHint($("title").value) : "auto";
-    const uncertain=align ? !(first?.times?.coverage>=.72) : !first || first.quality<.45;
-    // Keep both candidates so a worse second decode can never replace a good one.
-    if (uncertain && ((file && $("cleanVoice").checked) || (align && chosen==="auto" && language!=="auto"))) {
+    const uncertain=align ? !(first?.times?.coverage>=.8) : !first || first.quality<.45;
+    // Only trust the fast pass when the supplied text independently confirms it.
+    if (uncertain && (align || (file && clean) || hint!=="auto")) {
       $("voiceProgress").removeAttribute("value");
       try {
-        if (file && $("cleanVoice").checked) {
-          preview("Сравниваем с оригиналом без фильтра…");
-          const clip=await TrackView.decode(item);
-          if(revision!==version) return;
-          await listen(unfiltered(clip),hint==="auto" ? language : hint);
-        } else {
-          preview("Проверяем автоопределение языка…");
-          await listen(prepared,"auto");
-        }
+        const raw=clip && clean;
+        preview(raw ? "Сравниваем с оригиналом без фильтра…" : "Уточняем слова и время…");
+        const retry=raw ? await prepareVocal(clip,false,job.signal) : prepared;
+        job.signal.throwIfAborted();
+        const retryLanguage=hint!=="auto" ? hint : align && !raw ? chosen : language;
+        if (retry) await listen(retry,retryLanguage,false);
       } catch(e) { if (!first) throw e; }
       if (revision!==version) return;
     }
     candidates.sort((a,b)=>(b.times?.coverage || 0)-(a.times?.coverage || 0) || b.quality-a.quality);
     const best=candidates[0];
     if (!best) return preview("Вокал не удалось разобрать. Выберите язык или вставьте текст.");
-    item.transcript={key,heard:best.heard,checkedText:align ? editor.value : null};
+    transcripts.set(key,{value:best.value,heard:best.heard,fast:best.fast,checkedText:align ? editor.value : null});
     if (align) {
       if (best.times && applyTiming(best.heard,"Whisper",.35)) return;
       return preview("Мало совпадений с вокалом. Сохранили исходный текст и метки.");
@@ -249,7 +293,6 @@ async function recognizeVocal(align=false) {
     if (version === revision) preview(file ? "Распознавание недоступно. Вставьте текст или откройте субтитры." :
       (/^[А-ЯЁ]/.test(error.message) ? error.message : "Нет доступа к звуку плеера. Попробуйте MP3 или метки LRC."));
   } finally {
-    if (file) item.decode=null;
     if (version === revision) { cancelSearch(); preview(); }
   }
 }
@@ -341,6 +384,7 @@ async function selectTrack(file) {
     if (!Number.isFinite(audio.duration) || audio.duration <= 0) return;
     clearTimeout(timeout);
     item.ready = true;
+    updateCover(audio,meta.cover);
     monitor.src = audio.src;
     void TrackView.overview(item);
     $("seekTrack").max = audio.duration;
@@ -528,6 +572,11 @@ $("trackURL").onpaste=event=>{
 };
 $("trackURL").oninput = () => {
   clearTimeout(loadDelay);
+  const link=trackLink($("trackURL").value);
+  if (link && draft?.href===link.href) {
+    if (!draft.ready) loadDelay=setTimeout(loadLink,220);
+    return;
+  }
   cancelSearch();
   linkVersion++;
   if (draft) draft.audio.dispose();
@@ -537,7 +586,7 @@ $("trackURL").oninput = () => {
   $("artist").value=$("title").value=editor.value="";
   preview("");
   setValue("linkHelp","Вставьте HTTPS-ссылку на трек или прямую ссылку на MP3.");
-  if (trackLink($("trackURL").value)) loadDelay=setTimeout(loadLink,500);
+  if (link) loadDelay=setTimeout(loadLink,220);
 };
 $("openTrack").onsubmit = event => {
   event.preventDefault();
@@ -547,10 +596,11 @@ $("openTrack").onsubmit = event => {
 function loadLink() {
   if (!setup.open || !linkMode) return;
   const link=trackLink($("trackURL").value);
-  if (!link) return setValue("linkHelp","Нужна ссылка на отдельную песню в SoundCloud, VK, Яндекс Музыке или файл MP3.");
+  if (!link) return setValue("linkHelp","Нужна ссылка на видео YouTube, трек SoundCloud, VK, Яндекс Музыки или файл MP3.");
   if (link.service==="Spotify")
     return setValue("linkHelp","Spotify не разрешает встраивание в игры. Выберите свой MP3 или доступный трек в другом сервисе.");
   const version=++linkVersion;
+  const keepText=draft?.href===link.href && !!editor.value.trim();
   cancelSearch();
   if (draft) draft.audio.dispose();
   openedLink=link;
@@ -561,14 +611,17 @@ function loadLink() {
   placeholder.audio=openStream(link,(audio,names)=>{
     if (version!==linkVersion || draft!==placeholder) return;
     placeholder.ready=true;
-    setValue("linkHelp",link.service+" · "+clockText(audio.duration)+" · Время слов привязано к плееру.");
-    if (rev!==revision) return preview();
+    setValue("linkHelp",link.service+" · "+clockText(audio.duration)+(link.service==="YouTube" ?
+      " · Используйте поиск текста или файл субтитров. Распознавание звука отключено." :
+      " · Время слов привязано к плееру."));
+    if (rev!==revision || keepText) return preview("Трек загружен. Сохранили ваш текст.");
     $("title").value=names.title.slice(0,160);
     $("artist").value=names.artist.slice(0,160);
+    if (!names.title) return preview("Укажите название для поиска текста или откройте субтитры.");
     if ($("lookup").checked) searchLyrics();
     else preview("Вставьте текст или откройте субтитры.");
   },message=>{
-    if (version!==linkVersion || draft!==placeholder) return;
+    if (draft!==placeholder) return;
     setValue("linkHelp",message);
     if (placeholder.audio?.error) {
       placeholder.ready=false;
@@ -576,6 +629,7 @@ function loadLink() {
     }
     if (!placeholder.ready) preview("");
   });
+  preview();
   placeholder.audio.volume=preferences.trackVolume/100;
   if (["VK Музыка","Яндекс Музыка"].includes(link.service) && window.streamView)
     setValue("linkHelp",link.service+" · Если нужно, запустите трек в плеере ниже. Игра дождётся данных о времени.");
@@ -585,7 +639,7 @@ $("music").onclick = () => {
   TrackView.updatePreview();
   draft?.audio.dock?.(false);
   draft?.audio.place?.();
-  if (linkMode && draft && !draft.ready) loadLink();
+  if (linkMode && draft && (!draft.ready || draft.audio.error)) loadLink();
   $(linkMode?"trackURL":"chooseTrack").focus();
 };
 async function chooseMP3() {
@@ -760,6 +814,7 @@ function startTrack(song) {
   scrubbing=false;
   $("lyricCue").hidden=false;
   const {audio,title,rate} = song;
+  paintCover("liveCover",audio);
   audio.volume=preferences.trackVolume/100;
   audio.dock?.(true);
   $("timelineRow").hidden=$("correction").hidden=false;
@@ -781,6 +836,7 @@ function startTrack(song) {
   timer = requestAnimationFrame(tick);
 }
 function stopTrack(audio, next) {
+  paintCover("liveCover",null);
   clearSongCursor();
   $("lyricCue").hidden=true;
   audio.dock?.(false);
@@ -898,6 +954,9 @@ function updateTrack() {
   const wait = starts[round.index] - now;
   const label = paused ? "Продолжить" : "Пауза";
   if ($("pause").ariaLabel !== label) {
+    // Embedded players acknowledge playback asynchronously, sometimes after
+    // the initial animation frame has already stopped.
+    Visuals.sync();
     $("pause").ariaLabel = label;
     $("pause").querySelector("path").setAttribute("d",paused ?
       "M3 1.5 14 8 3 14.5Z" : "M2 1h4v14H2zm8 0h4v14h-4z");
@@ -915,6 +974,7 @@ function updateTrack() {
   let message = "";
   if (scrubbing) message="Отпустите, чтобы начать с этого места. Счёт начнётся заново.";
   else if (audio.error) message = audio.external ? "Плеер недоступен. Откройте «Музыка» и проверьте ссылку." : "Ошибка воспроизведения. Выберите другой MP3.";
+  else if (audio.blocked && audio.service==="YouTube") message = "Нажмите ▶ в плеере YouTube, чтобы продолжить.";
   else if (audio.blocked) message = "Не удалось запустить трек. Проверьте плеер в меню «Музыка».";
   else if (audio.waiting) message = "Загружаем звук…";
   else if (paused) message = "Пауза · Enter для продолжения";
@@ -985,7 +1045,8 @@ $("pause").onclick = $("togglePause").onclick = toggleTrack;
 $("leave").onclick = () => reset();
 $("replay").onclick = restart;
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden && round.song && !round.song.audio.external) {
+  if (document.hidden && draft?.audio?.service==="YouTube" && draft.audio!==round.song?.audio) draft.audio.pause();
+  if (document.hidden && round.song && (!round.song.audio.external || round.song.audio.service==="YouTube")) {
     resumeTrack = false;
     round.song.audio.pause();
   }

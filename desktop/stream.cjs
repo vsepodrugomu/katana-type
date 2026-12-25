@@ -33,6 +33,42 @@ function installStream(win) {
     grant={source,until:Date.now()+5000};
     return token;
   });
+  // Read only the ID3 header and its bounded tag. Stop before audio frames,
+  // even when a server ignores the range request.
+  let readingTag;
+  page.on("destroyed",()=>readingTag?.abort());
+  page.on("render-process-gone",()=>readingTag?.abort());
+  ipcMain.handle("stream:tag",async(event,href)=>{
+    if (!trusted(event) || trackLink(href)?.service!=="MP3") return null;
+    readingTag?.abort();
+    const job=readingTag=new AbortController();
+    const limit=12*1024*1024;
+    try {
+      const response=await session.fromPartition("direct-audio").fetch(href,{
+        credentials:"omit",redirect:"error",cache:"no-store",headers:{Range:"bytes=0-"+(limit-1)},
+        signal:AbortSignal.any([job.signal,AbortSignal.timeout(10000)])
+      });
+      if (!response.ok || !response.body) return null;
+      let header=Buffer.alloc(10),size=0;
+      for await (const chunk of response.body) {
+        const part=Buffer.from(chunk.buffer,chunk.byteOffset,chunk.byteLength);
+        part.copy(header,size);
+        if (header.length===10 && size+part.length>=10) {
+          if (header.toString("ascii",0,3)!=="ID3" || header.subarray(6).some(b=>b>=128)) return null;
+          const n=10+header.subarray(6).reduce((a,b)=>a*128+b,0);
+          if (n>limit || n<=10) return null;
+          const tag=Buffer.alloc(n);
+          header.copy(tag);
+          part.copy(tag,10,10-size);
+          header=tag;
+        }
+        size+=part.length;
+        if (size>=header.length) return require("../mp3.js").read(new Blob([header]));
+      }
+      return null;
+    } catch { return null; }
+    finally { job.abort(); if (readingTag===job) readingTag=null; }
+  });
   let download;
   const cancelDownload=()=>download?.abort();
   page.on("destroyed",cancelDownload);
@@ -173,7 +209,7 @@ function installStream(win) {
       page.send("stream:state",id,{message:"Пробуем открыть трек на странице сервиса…"});
       wc.loadURL(href).catch(e=>{ if (e.code!=="ERR_ABORTED") fail(); });
     }
-    if (alternative) active.retry=setTimeout(retry,11000);
+    if (alternative) active.retry=setTimeout(retry,6500);
     wc.loadURL(url.href).catch(e=>{
       if (active?.id!==id || e.code==="ERR_ABORTED") return;
       if (alternative) retry(); else fail();

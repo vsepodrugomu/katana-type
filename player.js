@@ -20,9 +20,15 @@ const TrackView=(()=>{
     return values;
   }
   function decode(item) {
+    const clip=item.lastClip?.deref();
+    if (clip) return Promise.resolve(clip);
     if (!item.decode) {
       const context=new OfflineAudioContext(1,1,16000);
-      item.decode=item.file.arrayBuffer().then(buffer=>context.decodeAudioData(buffer));
+      item.decode=item.file.arrayBuffer().then(buffer=>context.decodeAudioData(buffer)).then(decoded=>{
+        // Share the preview decode with recognition without pinning a full track in RAM.
+        item.lastClip=new WeakRef(decoded);
+        return decoded;
+      }).finally(()=>{item.decode=null;});
     }
     return item.decode;
   }
@@ -37,7 +43,6 @@ const TrackView=(()=>{
         draw($("gameWave"),item.peaks);
       }
     } catch { /* Playback and the plain timeline still work without an envelope. */ }
-    finally { item.decode=null; }
   }
   function draw(svg,values) {
     const width=svg.clientWidth,height=svg.clientHeight;

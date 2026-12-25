@@ -71,33 +71,62 @@ const MP3 = (() => {
     if (!tags.artist && field(33)) tags.artist=field(33);
     return tags;
   }
+  // APIC (v2.3/4) and PIC (v2.2) contain an encoded description before
+  // the binary picture. Never follow a linked picture supplied by a tag.
+  function picture(frame,short) {
+    if (frame.length<8 || frame[0]>3) return;
+    const typeAt=short ? 4 : frame.indexOf(0,1)+1;
+    if (typeAt<2 || typeAt>=frame.length) return;
+    const width=frame[0]===1 || frame[0]===2 ? 2 : 1;
+    let pos=typeAt+1;
+    while (pos<frame.length && (frame[pos] || (width===2 && frame[pos+1]))) pos+=width;
+    const bytes=frame.subarray(pos+width);
+    if (!bytes.length || bytes.length>10*1024*1024) return;
+    const starts=(...prefix)=>prefix.every((v,i)=>bytes[i]===v);
+    const mime=starts(255,216,255) ? "image/jpeg" :
+      starts(137,80,78,71,13,10,26,10) ? "image/png" :
+      starts(82,73,70,70) && String.fromCharCode(...bytes.slice(8,12))==="WEBP" ? "image/webp" :
+      starts(71,73,70,56) ? "image/gif" : "";
+    if (!mime) return;
+    return {mime,bytes:bytes.slice(),front:frame[typeAt]===3};
+  }
   async function readV2(file) {
     const tags = {};
     const header = new Uint8Array(await file.slice(0,10).arrayBuffer());
     const version = header[3];
-    if (String.fromCharCode(...header.slice(0,3)) !== "ID3" || ![3,4].includes(version)) return tags;
+    if (String.fromCharCode(...header.slice(0,3)) !== "ID3" || ![2,3,4].includes(version)) return tags;
     const size = number(header, 6, true);
     if (size > 32 * 1024 * 1024) return tags;
     let bytes = new Uint8Array(await file.slice(10,10 + size).arrayBuffer());
-    const v4 = version === 4;
+    const v4 = version === 4, v2=version===2;
+    if (v2 && (header[5]&64)) return tags;
+    let cover;
     if (!v4 && (header[5] & 128)) bytes = unsync(bytes);
     let pos = header[5] & 64 ? number(bytes, 0, v4) + (v4 ? 0 : 4) : 0;
-    while (pos + 10 <= bytes.length && bytes[pos]) {
-      const id = String.fromCharCode(...bytes.subarray(pos,pos + 4));
-      const length = number(bytes, pos + 4, v4);
-      const flags = bytes[pos + 9];
-      pos += 10;
+    while (pos + (v2 ? 6 : 10) <= bytes.length && bytes[pos]) {
+      const name=String.fromCharCode(...bytes.subarray(pos,pos+(v2 ? 3 : 4)));
+      const id=v2 ? ({PIC:"APIC",TT2:"TIT2",TP1:"TPE1",ULT:"USLT",SLT:"SYLT",TXX:"TXXX"})[name] : name;
+      const length=v2 ? bytes[pos+3]*65536+bytes[pos+4]*256+bytes[pos+5] : number(bytes,pos+4,v4);
+      const flags=v2 ? 0 : bytes[pos+9];
+      pos+=v2 ? 6 : 10;
       if (pos + length > bytes.length) break;
       let frame = bytes.subarray(pos, pos + length);
       pos += length;
-      if (!["TPE1","TIT2","SYLT","USLT","TXXX"].includes(id) || length > 1024 * 1024) continue;
+      if (id!=="APIC" && (!["TPE1","TIT2","SYLT","USLT","TXXX"].includes(id) || length>1024*1024)) continue;
       if (flags & (v4 ? 0x4c : 0xe0)) continue; // Compressed, encrypted or grouped.
       if (v4 && ((header[5] & 128) || (flags & 2))) frame = unsync(frame);
       if (v4 && (flags & 1)) frame = frame.subarray(4);
+      if (id==="APIC") {
+        if (!cover?.front) {
+          const image=picture(frame,v2);
+          if (image && (!cover || image.front)) cover=image;
+        }
+        continue;
+      }
       const value = readFrame(frame, id);
       if (value) tags[id] ||= value;
     }
-    return {artist:tags.TPE1, title:tags.TIT2, lyrics:tags.SYLT || tags.USLT || tags.TXXX};
+    return {artist:tags.TPE1, title:tags.TIT2, lyrics:tags.SYLT || tags.USLT || tags.TXXX,...(cover ? {cover} : {})};
   }
   return {read};
 })();

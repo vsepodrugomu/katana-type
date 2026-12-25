@@ -152,6 +152,15 @@ const SongSearch = (() => {
   function align(original,heard,minCoverage=.35) {
     if (!heard?.timed) return null;
     const a=original.words.map(spoken), b=heard.words.map(spoken);
+    // Identical transcripts already have word-level correspondence. This
+    // also handles short clips and avoids a quadratic table for long takes.
+    if (a.length>=2 && a.length===b.length && a.every((word,i)=>word && word===b[i]) &&
+        heard.starts.length===a.length && heard.ends.length===a.length &&
+        heard.starts.every((start,i)=>Number.isFinite(start) && start>=0 &&
+          heard.ends[i]>start && heard.ends[i]<=original.ends.at(-1)+.1 &&
+          (!i || start>=heard.ends[i-1]-.1))) {
+      return {starts:heard.starts.slice(),ends:heard.ends.slice(),timed:true,coverage:1};
+    }
     const stride=b.length+1;
     if (a.length<3 || b.length<3 || (a.length+1)*stride>9000000) return null;
     const scores=new Uint32Array((a.length+1)*stride);

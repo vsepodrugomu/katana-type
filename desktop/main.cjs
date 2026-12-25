@@ -1,6 +1,7 @@
 "use strict";
 
 const { app, BrowserWindow, session, ipcMain, dialog, Menu } = require("electron");
+const { installYouTube } = require("./youtube.cjs");
 const { installStream } = require("./stream.cjs");
 const { installDisplay } = require("./display.cjs");
 const { installUpdates } = require("./updates.cjs");
@@ -15,6 +16,7 @@ app.on("window-all-closed", () => app.quit());
 
 async function start() {
   await app.whenReady();
+  installYouTube(session.defaultSession);
   session.defaultSession.setPermissionRequestHandler((_contents, _permission, reply) => reply(false));
   window = new BrowserWindow({
     title: "Katana Type",
@@ -68,12 +70,12 @@ async function start() {
   ipcMain.on("vocal:cancel",event => {
     if (event.sender === page) cancel();
   });
-  ipcMain.handle("vocal:start",async (event,bytes,lang) => {
+  ipcMain.handle("vocal:start",async (event,bytes,lang,fast,leadMs) => {
     if (event.sender !== page || event.senderFrame !== page.mainFrame) return "";
     cancel();
     const active = task = recognize(voiceDir,bytes,lang,n=>{
       if (task === active && !page.isDestroyed()) page.send("vocal:progress",n);
-    });
+    },fast===true,leadMs);
     try { return await active.result; }
     catch { return task === active ? null : ""; }
     finally { if (task === active) task = null; }
@@ -91,11 +93,43 @@ async function start() {
   const fixture = sample ? fs.readFileSync(sample).toString("base64") : "";
   if (fixture) {
     session.fromPartition("vk-player").protocol.handle("https",()=>new Response(
-      '<!doctype html><title>Band - Test</title><audio controls src="data:audio/mpeg;base64,'+fixture+'"></audio>',
+      '<!doctype html><title>Band - Test</title><meta property="og:image" content="https://test.userapi.com/vk.png"><audio controls src="data:audio/mpeg;base64,'+fixture+'"></audio>',
       {headers:{"Content-Type":"text/html"}}));
     session.fromPartition("direct-audio").protocol.handle("https",()=>new Response(
       Buffer.from(fixture,"base64"),{headers:{"Content-Type":"audio/mpeg"}}));
   }
+  // A widget can confirm a previous pause after play has already been sent,
+  // and start reporting progress without a separate play notification.
+  session.defaultSession.protocol.handle("https",request=>{
+    const url=new URL(request.url);
+    if (["i.ytimg.com","test.userapi.com","i1.sndcdn.com"].includes(url.hostname))
+      return new Response(fs.readFileSync(path.join(__dirname,"..","assets","keyboard.png")),
+        {headers:{"Content-Type":"image/png"}});
+    if (url.hostname==="www.youtube.com" && url.pathname==="/iframe_api")
+      return new Response(`window.YT={Player:class {
+        constructor(id,cfg){this.state=5; this.pos=0; setTimeout(()=>cfg.events.onReady(),0)}
+        getVideoData(){return {video_id:"KatanaTest1",title:"Artist - Video"}}
+        getCurrentTime(){return this.pos}
+        getDuration(){return 120}
+        getPlayerState(){return this.state}
+        playVideo(){this.state=1; this.pos+=.1}
+        pauseVideo(){this.state=2}
+        seekTo(v){this.pos=v}
+        setVolume(v){this.volume=v}
+      }};window.onYouTubeIframeAPIReady()`,{headers:{"Content-Type":"application/javascript"}});
+    if (url.hostname!=="w.soundcloud.com") return new Response("",{status:404});
+    return new Response(`<!doctype html><script>
+      const emit=(method,value)=>parent.postMessage(JSON.stringify({method,value}),"*");
+      onmessage=event=>{
+        const {method}=JSON.parse(event.data);
+        if (method==="getCurrentSound") emit(method,{id:5,title:"Example",artwork_url:"https://i1.sndcdn.com/sc.png",user:{username:"test"}});
+        if (method==="getDuration") emit(method,12000);
+        if (method==="pause") setTimeout(()=>emit("pause"),25);
+        if (method==="play") setTimeout(()=>emit("playProgress",{currentPosition:100,soundId:5}),160);
+      };
+      emit("ready");
+    </script>`,{headers:{"Content-Type":"text/html"}});
+  });
   // Exercise the real sandbox and reader without sending test queries online.
   session.fromPartition("lyrics-reader").protocol.handle("https",request=>{
     const search=new URL(request.url).pathname==="/search";
@@ -142,13 +176,29 @@ async function start() {
         throw Error("Weapon timer failed");
       const key=key=>input.dispatchEvent(new KeyboardEvent("keydown",{key,bubbles:true,cancelable:true}));
       key("к");
-      const glyph=current.firstElementChild;
-      if (!glyph.matches(".typed") || getComputedStyle(glyph).color!=="rgb(255, 211, 162)" ||
-          glyph.nextElementSibling!==entryView.caret) throw Error("Immediate keyboard feedback");
+      const glyph=current.querySelector(".glyph");
+      // Chromium can serialize animated colors in OKLab. Compare the rendered RGB.
+      const probe=document.createElement("canvas").getContext("2d");
+      probe.fillStyle=getComputedStyle(glyph).color;
+      probe.fillRect(0,0,1,1);
+      const rgb=probe.getImageData(0,0,1,1).data;
+      if (!glyph.matches(".typed") || rgb[0]!==255 || Math.abs(rgb[1]-211)>1 || Math.abs(rgb[2]-162)>1 ||
+          !glyph.nextElementSibling.matches(".caret")) throw Error("Immediate keyboard feedback");
+      const nodes=Array.from(current.childNodes);
       key("ф");
-      if (!current.querySelector(".bad")) throw Error("Mistake feedback");
+      const bad=current.querySelector(".bad");
+      if (!bad || bad.textContent!=="ф") throw Error("Mistake feedback");
+      for (const mode of ["underline","red","hint"]) {
+        $("errorStyle").value=mode;
+        $("errorStyle").dispatchEvent(new Event("input"));
+        const style=getComputedStyle(bad.parentElement);
+        if ((getComputedStyle(bad).display==="none")!==(mode!=="hint") ||
+            (mode==="underline" && style.textDecorationLine!=="underline") ||
+            (mode==="red" && (style.color!=="rgb(255, 69, 79)" || style.textDecorationLine!=="none")) ||
+            round.entry!=="кф" || round.misses!==1) throw Error("Error style "+mode);
+      }
       key("Backspace");
-      if (current.querySelector(".bad") || current.firstElementChild!==glyph) throw Error("Edit glyph");
+      if (current.querySelector(".bad") || nodes.some((node,i)=>current.childNodes[i]!==node)) throw Error("Edit glyph");
       for (const c of "ата в") key(c);
       if (!blade) await new Promise(resolve=>setTimeout(resolve,500));
       enter("Backspace");
@@ -248,6 +298,7 @@ async function start() {
         $("trackURL").value="https://vk.com/audio-1_2";
         loadLink();
         await waitFor(()=>draft?.ready);
+        await waitFor(()=>!$("setupCover").hidden && $("setupCover").src.endsWith("/vk.png"));
         $("trackVolume").value="27";
         $("trackVolume").dispatchEvent(new Event("input"));
         if (draft.audio.volume!==.27 || $("liveVolume").value!=="27") throw Error("Link volume");
@@ -255,14 +306,17 @@ async function start() {
         await syncGenius("Test","Band",null);
         if (draft.data.syncSource!=="Whisper" || editor.value!==plain || $("startSong").disabled)
           throw new Error("Player alignment failed: "+$("lyricStatus").textContent);
+        if (!draft.audio.bands?.length) throw Error("Missing audio levels");
         $("fileMode").click();
+        if (!draft.audio.cover && !$("setupCover").hidden) throw Error("Stale artwork");
       } else {
         if (await window.vocal.recognize(data,"en") === null) return false;
       }
-      $("rhythm").value = "ripple";
+      $("rhythm").value = "water";
       $("rhythm").dispatchEvent(new Event("input"));
-      $("weather").value = "snow";
+      $("weather").value = "sakura";
       $("weather").dispatchEvent(new Event("input"));
+      if (preferences.rhythm!=="water" || preferences.weather!=="sakura") throw Error("Visual settings");
       loadText("[00:00.00] Мир! Ветер", "");
       const setupClosed = closed($("songSetup"));
       $("startSong").click();
@@ -290,6 +344,39 @@ async function start() {
       $("liveSeek").dispatchEvent(new Event("input"));
       $("liveSeek").dispatchEvent(new Event("change"));
       if (round.index!==1 || round.cuts || round.entry) throw Error("Practice seek");
+      $("leave").click();
+      if (round.song || !draft.audio.paused) return false;
+      $("music").click();
+      $("urlMode").click();
+      $("trackURL").value="https://soundcloud.com/test/fixture";
+      loadLink();
+      await waitFor(()=>draft?.ready);
+      loadText("hello friends","");
+      loadLink();
+      await waitFor(()=>draft?.ready);
+      await waitFor(()=>!$("setupCover").hidden && $("setupCover").src.endsWith("/sc.png"));
+      if (editor.value!=="hello friends") throw Error("Retry lost text");
+      const linked=closed($("songSetup"));
+      $("startSong").click();
+      await linked;
+      await waitFor(()=>round.song && !round.song.audio.paused && round.elapsed()>0);
+      key("h");
+      if (round.entry!=="h") throw Error("Delayed widget startup");
+      $("leave").click();
+      if (round.song || !draft.audio.paused || !$("liveCover").hidden) throw Error("Stop widget");
+      $("music").click();
+      $("trackURL").value="https://youtu.be/KatanaTest1";
+      loadLink();
+      await waitFor(()=>draft?.ready && !$("setupCover").hidden && $("setupCover").src.includes("/vi/KatanaTest1/"));
+      if (canAnalyze() || !$("vocalTools").hidden || $("title").value!=="Video") throw Error("YouTube metadata");
+      loadText("first second","");
+      const videoClosed=closed($("songSetup"));
+      $("startSong").click();
+      await videoClosed;
+      await waitFor(()=>round.song && !round.song.audio.paused && !$("liveCover").hidden);
+      if (!document.querySelector("#playerDock .youtube")) throw Error("YouTube player docking");
+      round.song.audio.currentTime=41;
+      await waitFor(()=>round.song.audio.position===41);
       $("leave").click();
       return !round.song && draft.audio.paused &&
         JSON.parse(localStorage.getItem("katana-type-v1")).boards.ru30.length === 1;

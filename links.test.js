@@ -3,6 +3,18 @@
 const test=require("node:test");
 const assert=require("node:assert/strict");
 const {trackLink,StreamTrack,trackNames,sharedLink,resolveSoundCloud}=require("./links.js");
+test("YouTube links select a single validated video, without playlist or tracking data",()=>{
+  const id="aBcd0123-_X";
+  for (const link of ["https://www.youtube.com/watch?v="+id+"&list=abc","music.youtube.com/watch?v="+id,
+    "https://youtu.be/"+id+"?si=share","https://m.youtube.com/shorts/"+id,"https://www.youtube.com/embed/"+id,
+    "https://www.youtube-nocookie.com/embed/"+id,"youtube.com/live/"+id])
+    assert.deepEqual(trackLink(link),{id,service:"YouTube",href:"https://www.youtube.com/watch?v="+id});
+  for (const link of ["https://youtube.com/playlist?list="+id,"https://youtu.be/"+id+"/extra",
+    "https://youtube.com/watch?v=short","https://youtube.com.example.org/watch?v="+id,
+    "https://youtu.be/abcd%2F123456","https://youtube.com/watch?v="+id+"x"])
+    assert.equal(trackLink(link),null);
+});
+
 const VoiceFilter=require("./vocal-filter.js");
 const {Timeline}=require("./link-voice.js");
 
@@ -149,4 +161,49 @@ test("stream volume is bounded and restored after a vocal scan",()=>{
   track.dispose();
   track.volume=.7;
   assert.deepEqual(changes,[1,0,1,.37]);
+});
+
+test("shared widget and mobile player URLs resolve only to supported track pages",()=>{
+  assert.equal(trackLink("https://w.soundcloud.com/player/?url=https%3A%2F%2Fsoundcloud.com%2Fartist%2Ftrack%3Fsi%3D1").href,
+    "https://soundcloud.com/artist/track");
+  assert.equal(trackLink("https://w.soundcloud.com/player/?url=https://other.example/file.mp3"),null);
+  assert.equal(trackLink("https://music.yandex.ru/iframe/album/22/track/33").href,
+    "https://music.yandex.ru/album/22/track/33");
+  assert.equal(trackLink("https://m.vk.com/id123?z=audio-9_456%2Fplaylist").href,"https://vk.com/audio-9_456");
+  assert.equal(trackLink("https://vk.ru/music?z=audio-2_8garbage"),null);
+});
+
+test("stream clock freezes on buffering, resumes and tracks the direct audio element",()=>{
+  const track=new StreamTrack("SoundCloud",()=>{});
+  track.duration=45;
+  track.report({paused:false,position:10,waiting:true});
+  track.updated-=400;
+  assert.equal(track.currentTime,10);
+  track.report({paused:false,position:11,waiting:false});
+  track.updated-=400;
+  track.pause();
+  assert.equal(track.currentTime,11.25);
+  track.readPosition=()=>13.52;
+  assert.equal(track.currentTime,13.52);
+  track.readPosition=()=>null;
+  track.report({ended:true,paused:true});
+  assert.equal(track.ended,true);
+  track.report({position:1,ended:false,paused:false});
+  assert.equal(track.ended,false);
+  track.report({error:true});
+  track.report({position:30,paused:false});
+  assert.equal(track.paused,true);
+  assert.equal(track.currentTime,1);
+});
+
+test("color ripples use compact frequency levels on the original timeline",async()=>{
+  const left=new Float32Array(16000);
+  for(let i=3200;i<left.length;i++) left[i]=.1*Math.sin(2*Math.PI*i*(i<9600?55:4800)/16000);
+  const {bands,leadMs}=await VoiceFilter.prepare(left,null,false,undefined,true);
+  assert.equal(leadMs,0);
+  assert.equal(bands.length,30);
+  assert.equal(bands[0],0);
+  assert.ok(bands[9]>bands[11]);
+  assert.ok(bands[26]>bands[24]);
+  assert.equal((await VoiceFilter.prepare(left,null,false)).bands,null);
 });
