@@ -69,7 +69,7 @@
       announce(version,notes,size);
     }
     if (phase==="error" || phase==="current") atStartup=false;
-    if (!popup.open) return;
+    if (!popup.open || state.mac) return;
     $("releaseBar").hidden=phase!=="downloading";
     $("releaseBar").value=percent || 0;
     $("releaseStatus").textContent=message || (phase==="available" ?

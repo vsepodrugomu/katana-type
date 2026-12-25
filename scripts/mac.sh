@@ -14,7 +14,7 @@ exe="Contents/MacOS/Katana Type"
 voice=Contents/Resources/voice/whisper-cli
 for file in "$app/$exe" "$app/$voice"; do
   test -x "$file"
-  lipo -verify_arch "$cpu" "$file"
+  test "$(lipo -archs "$file")" = "$cpu"
 done
 test -f "$app/Contents/Resources/voice/ggml-small-q5_1.bin"
 # Ad-hoc signing covers the nested command-line tool as well as Electron.
