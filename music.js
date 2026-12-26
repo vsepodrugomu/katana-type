@@ -131,13 +131,14 @@ function loadText(value, source) {
   preview(source);
 }
 
-function applyTiming(reference,source,threshold,matched=null) {
+function applyTiming(reference,source,threshold,matched=null,method=null) {
   const times=matched || SongSearch.align(Lyrics.parse(editor.value,draft.audio.duration*1000,{
     lower:$("lower").checked,strip:$("strip").checked
   }),reference,threshold);
   if (!times) return false;
   draft.aligned={text:editor.value,times,source,threshold,reference};
   preview((draft.geniusText===editor.value ? "Genius" : "Текст")+" · метки "+source+
+    (method==="umxhq" ? " по вокалу" : method==="mix" ? " по оригиналу" : "")+
     " · совпало "+Math.round(times.coverage*100)+"% слов");
   return true;
 }
@@ -147,7 +148,8 @@ async function processVoice(left,right,clean,signal,includeBands=false) {
   signal.throwIfAborted();
   const progress=percent=>{
     if (signal.aborted) return false;
-    setValue("lyricStatus","Приглушаем аккомпанемент · "+percent+"%");
+    $("voiceProgress").value=percent;
+    setValue("lyricStatus","Отделяем вокал от музыки · "+percent+"%");
     return true;
   };
   let worker;
@@ -170,7 +172,11 @@ async function processVoice(left,right,clean,signal,includeBands=false) {
       worker.postMessage({left,right,clean,includeBands});
     });
     signal.throwIfAborted();
-    if (result) setValue("lyricStatus","Распознаём вокал на компьютере…");
+    if (result) {
+      $("voiceProgress").removeAttribute("value");
+      setValue("lyricStatus",result.method==="umxhq" ? "Вокал отделён. Распознаём слова…" :
+        result.method==="filter" ? "Используем запасной фильтр. Распознаём слова…" : "Распознаём оригинал…");
+    }
     return result;
   } catch {
     signal.throwIfAborted();
@@ -231,7 +237,7 @@ async function recognizeVocal(align=false) {
   const cached=transcripts.get(key) || (chosen==="auto" && transcripts.get("auto-"+clean));
   if (cached) {
     if (!align && !cached.fast) return loadText(cached.value,"Whisper · Используем готовую расшифровку.");
-    if (align && applyTiming(cached.heard,"Whisper",.35)) return;
+    if (align && applyTiming(cached.heard,"Whisper",.35,null,cached.method)) return;
     if (align && cached.checkedText===editor.value) return preview("Мало совпадений. Проверьте текст или смените язык и фильтр.");
   }
   if (file?.size > 128*1024*1024 || draft.audio.duration > 1800)
@@ -263,25 +269,25 @@ async function recognizeVocal(align=false) {
       lower:$("lower").checked,strip:$("strip").checked
     });
     const hint=chosen==="auto" && !align ? SongSearch.languageHint($("title").value) : "auto";
-    async function listen({bytes,leadMs},lang,fast) {
+    async function listen({bytes,leadMs,method},lang,fast) {
       const value=await window.vocal.recognize(bytes,lang,fast,leadMs);
       if (version!==revision || !value) return;
       const heard=Lyrics.parse(value,item.audio.duration*1000,{strip:true,lower:true});
       if(!heard.words.length) return;
       const times=align && SongSearch.align(original,heard,.35);
       const quality=SongSearch.voiceQuality(heard.words,hint==="auto" ? lang : hint);
-      candidates.push({value,heard,times,quality,fast});
+      candidates.push({value,heard,times,quality,fast,method});
     }
     await listen(prepared,language,align);
     if(version!==revision) return;
     const first=candidates[0];
-    const uncertain=align ? !(first?.times?.coverage>=.8) : !first || first.quality<.45;
+    const uncertain=align ? !(first?.times?.coverage>=.9) : !first || first.quality<.45;
     // Only trust the fast pass when the supplied text independently confirms it.
     if (uncertain && (align || filtered || hint!=="auto")) {
       $("voiceProgress").removeAttribute("value");
       try {
         const raw=filtered;
-        preview(raw ? "Сравниваем с оригиналом без фильтра…" : "Уточняем слова и время…");
+        preview(raw ? "Сравниваем с оригинальной записью…" : "Уточняем слова и время…");
         const retry=raw ? await prepare(false,false) : prepared;
         job.signal.throwIfAborted();
         const retryLanguage=hint!=="auto" ? hint : align && !raw ? chosen : language;
@@ -292,14 +298,15 @@ async function recognizeVocal(align=false) {
     candidates.sort((a,b)=>(b.times?.coverage || 0)-(a.times?.coverage || 0) || b.quality-a.quality);
     const best=candidates[0];
     if (!best) return preview("Вокал не удалось разобрать. Выберите язык или вставьте текст.");
-    transcripts.set(key,{value:best.value,heard:best.heard,fast:best.fast,checkedText:align ? editor.value : null});
+    transcripts.set(key,{value:best.value,heard:best.heard,fast:best.fast,method:best.method,checkedText:align ? editor.value : null});
     if (align) {
       if (best.times && applyTiming(best.heard,"Whisper",.35,
           original.words.every((word,i)=>word===item.data?.words[i]) &&
-          original.words.length===item.data?.words.length ? best.times : null)) return;
+          original.words.length===item.data?.words.length ? best.times : null,best.method)) return;
       return preview("Мало совпадений с вокалом. Сохранили исходный текст и метки.");
     }
-    loadText(best.value,"Whisper · "+(best.quality<.45 ? "Возможно, слышен аккомпанемент. Проверьте язык и текст." :
+    const source=best.method==="umxhq" ? "Open-Unmix + Whisper" : best.method==="filter" ? "Фильтр + Whisper" : "Whisper";
+    loadText(best.value,source+" · "+(best.quality<.45 ? "Возможно, слышен аккомпанемент. Проверьте язык и текст." :
       "Проверьте слова и время перед игрой."));
   } catch (error) {
     if (version === revision) preview(file ? "Распознавание недоступно. Вставьте текст или откройте субтитры." :

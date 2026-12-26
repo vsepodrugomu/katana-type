@@ -337,6 +337,11 @@ async function start() {
       if (!window.vocal || $("vocalTools").hidden) return false;
       await waitFor(()=>!recognizing);
       if (!$("lyricStatus").textContent.includes("тишина")) return false;
+      const vocalProbe=Float32Array.from({length:16000},(_,i)=>i<3500?0:Math.sin(.19*i)*.12);
+      const isolated=await processVoice(vocalProbe,null,true,new AbortController().signal,true);
+      if (!$("cleanVoice").checked || isolated?.method!=="umxhq" ||
+          isolated.leadMs!==18 || !isolated.bands?.length)
+        throw Error("Offline vocal separator failed: "+isolated?.method);
       $("artist").value="Band";
       $("title").value="Test";
       loadText("[00:02]north wind\\n[00:04]bright sun\\n[00:06]","");

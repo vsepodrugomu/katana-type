@@ -3,36 +3,39 @@
 // Process the 16 kHz recognition copy only. The song used for playback stays intact.
 const VoiceFilter = (() => {
   const size=1024, hop=size/4;
-  const cos=new Float64Array(size/2), sin=new Float64Array(size/2);
-  const windowing=new Float64Array(size), reverse=new Uint16Array(size);
-  for (let i=0;i<size;i++) {
-    if (i<size/2) {
-      cos[i]=Math.cos(2*Math.PI*i/size);
-      sin[i]=Math.sin(2*Math.PI*i/size);
-    }
-    windowing[i]=Math.sin(Math.PI*(i+.5)/size);
-    reverse[i]=(reverse[i>>1]>>1)|((i&1)*(size>>1));
-  }
-
-  function fft(re,im,inverse=false) {
+  function createFFT(size) {
+    const cos=new Float64Array(size/2), sin=new Float64Array(size/2);
+    const windowing=new Float64Array(size), reverse=new Uint16Array(size);
     for (let i=0;i<size;i++) {
-      const j=reverse[i];
-      if (j<=i) continue;
-      const r=re[i], q=im[i];
-      re[i]=re[j]; im[i]=im[j]; re[j]=r; im[j]=q;
+      if (i<size/2) {
+        cos[i]=Math.cos(2*Math.PI*i/size);
+        sin[i]=Math.sin(2*Math.PI*i/size);
+      }
+      windowing[i]=Math.sin(Math.PI*(i+.5)/size);
+      reverse[i]=(reverse[i>>1]>>1)|((i&1)*(size>>1));
     }
-    for (let len=2;len<=size;len*=2) {
-      const half=len/2;
-      for (let p=0;p<size;p+=len) {
-        for (let i=p,k=0;i<p+half;i++,k+=size/len) {
-          const j=i+half, c=cos[k], s=inverse ? sin[k] : -sin[k];
-          const r=c*re[j]-s*im[j], q=s*re[j]+c*im[j];
-          re[j]=re[i]-r; im[j]=im[i]-q;
-          re[i]+=r; im[i]+=q;
+    function fft(re,im,inverse=false) {
+      for (let i=0;i<size;i++) {
+        const j=reverse[i];
+        if (j<=i) continue;
+        const r=re[i], q=im[i];
+        re[i]=re[j]; im[i]=im[j]; re[j]=r; im[j]=q;
+      }
+      for (let len=2;len<=size;len*=2) {
+        const half=len/2;
+        for (let p=0;p<size;p+=len) {
+          for (let i=p,k=0;i<p+half;i++,k+=size/len) {
+            const j=i+half, c=cos[k], s=inverse ? sin[k] : -sin[k];
+            const r=c*re[j]-s*im[j], q=s*re[j]+c*im[j];
+            re[j]=re[i]-r; im[j]=im[i]-q;
+            re[i]+=r; im[i]+=q;
+          }
         }
       }
     }
+    return {fft,windowing};
   }
+  const {fft,windowing}=createFFT(size);
 
   async function isolate(left,right,progress=()=>true) {
     const out=new Float32Array(left.length);
@@ -125,7 +128,7 @@ const VoiceFilter = (() => {
     return bands;
   }
 
-  async function prepare(left,right,clean,progress,includeBands=false) {
+  async function prepare(left,right,clean,progress,includeBands=false,separate=null) {
     // A single click in an otherwise silent file shouldn't trigger Whisper.
     // Trim only quiet edges. Internal pauses remain part of the track clock.
     let first=-1,last=-1, audible=0;
@@ -155,22 +158,35 @@ const VoiceFilter = (() => {
     const stop=last+1+3200;
     left=left.subarray(leadMs*16,stop);
     right=right?.subarray(leadMs*16,stop);
-    const mono=clean ? await isolate(left,right,progress) :
+    let mono,method=clean?"filter":"mix";
+    if (clean && separate) {
+      try {
+        mono=await separate(left,right,progress,createFFT);
+        if (mono===null) return null;
+        if (mono.length!==left.length || !mono.some(v=>Math.abs(v)>.0001))
+          throw Error("No usable vocal estimate");
+        method="umxhq";
+      } catch {
+        mono=null;
+      }
+    }
+    if (!mono) mono=clean ? await isolate(left,right,progress) :
       right ? left.map((sample,i)=>(sample+right[i])*.5) : left;
     if (!mono || !mono.some(v=>Math.abs(v)>.0001)) return null;
-    return {bytes:wav(mono),leadMs,bands};
+    return {bytes:wav(mono),leadMs,bands,method};
   }
-  return {isolate,wav,prepare,toneBands};
+  return {isolate,wav,prepare,toneBands,createFFT};
 })();
 
 if (typeof module!=="undefined") module.exports=VoiceFilter;
 else if (typeof window==="undefined") {
   self.onmessage=async({data:{left,right,clean,includeBands}})=>{
     try {
+      if(clean) importScripts("vocal-separator.js");
       const clip=await VoiceFilter.prepare(left,right,clean,percent=>{
         self.postMessage({percent});
         return true;
-      },includeBands);
+      },includeBands,clean ? OpenUnmix.separate : null);
       self.postMessage({clip},clip ? [clip.bytes.buffer] : []);
     } catch { self.postMessage({failed:true}); }
   };

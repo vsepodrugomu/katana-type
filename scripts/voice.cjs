@@ -28,6 +28,22 @@ function extract(file,url,hash) {
   fs.writeFileSync(marker,hash);
 }
 
+// Offline vocal separation. Bundle only the CPU WASM backend and the
+// vocals model, never a remote URL or an install-time native addon.
+fs.mkdirSync("separator",{recursive:true});
+fetchFile("separator/model.onnx",
+  "https://huggingface.co/MixDirective/open-unmix-umxhq-vocals-onnx/resolve/e06097d3193a4c3168b5ddd2a479a680b1176c16/model.onnx",
+  "f27742bb52b24cb039614dc76d0764e279df3eb2a9d6daa82c6daee3369ec747");
+fetchFile("ort131.tgz",
+  "https://registry.npmjs.org/onnxruntime-web/-/onnxruntime-web-1.23.2.tgz",
+  "0b8707d7efab9a2bea63564d66cad79e897cfd0bd627e5ae000488ffc1c45c7d");
+run(mac?"tar":"tar.exe","-xf","ort131.tgz","-C","separator","--strip-components=2",
+  "package/dist/ort-wasm-simd-threaded.mjs","package/dist/ort.wasm.min.mjs","package/dist/ort-wasm-simd-threaded.wasm");
+fetchFile("ort-notices.txt",
+  "https://raw.githubusercontent.com/microsoft/onnxruntime/v1.23.2/ThirdPartyNotices.txt",
+  "e9e90971a8e75a9a8ac0c6412e29c1202d079998389915aa485f46c816c3b4cc");
+if (process.argv.includes("--separator-only")) process.exit(0);
+
 fetchFile("runtime/ggml-small-q5_1.bin",
   "https://huggingface.co/ggerganov/whisper.cpp/resolve/98aa99a0a9db05ae2342309f5096248665f7cba3/ggml-small-q5_1.bin",
   "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb");

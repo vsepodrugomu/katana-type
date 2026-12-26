@@ -461,3 +461,50 @@ test("anchored numbers and drawn-out vowels match without changing lyrics",()=>{
   }
   assert.equal(SongSearch.align(parse("1 2 3",6000,{}),parse("[00:01]one two three",6000,{})),null);
 });
+
+test("vocal separation preserves the 16 kHz timeline across recurrent model blocks",async()=>{
+  const {createFFT}=require("./vocal-filter.js");
+  const {separate}=require("./vocal-separator.js");
+  const src=new Float32Array(16*13000);
+  const hits=[44005,142676,168000];
+  for(const i of hits) src[i]=1;
+  const progress=[];
+  let closed=false;
+  const estimate=await separate(src,null,n=>{progress.push(n);return true;},createFFT,async()=>({
+    run(mag,frames) {
+      assert.equal(mag.length,2*2049*frames);
+      return mag;
+    },
+    close(){closed=true;}
+  }));
+  assert.equal(estimate.length,src.length);
+  assert.deepEqual(Array.from(estimate.keys()).filter(i=>Math.abs(estimate[i])>.3),hits);
+  assert.equal(progress[0],0);
+  assert.equal(progress.at(-1),100);
+  assert.ok(progress.length>=3 && closed);
+});
+
+test("separating the analysis copy preserves stereo, timing, cancellation and raw fallback",async()=>{
+  const {prepare}=require("./vocal-filter.js");
+  const left=new Float32Array(32000);
+  left.fill(.2,16000,22000);
+  const right=left.map(v=>v*.8);
+  const original=left.slice();
+  let called=0;
+  const isolate=async(l,r)=>{called++;assert.ok(r);return l.slice();};
+  const voice=await prepare(left,right,true,undefined,true,isolate);
+  const raw=await prepare(left,right,false,undefined,true,isolate);
+  assert.equal(voice.method,"umxhq");
+  assert.equal(raw.method,"mix");
+  assert.equal(called,1);
+  assert.equal(voice.leadMs,800);
+  assert.equal(voice.bytes.length,raw.bytes.length);
+  assert.deepEqual(voice.bands,raw.bands);
+  assert.deepEqual(left,original);
+  assert.equal(await prepare(left,right,true,undefined,false,async()=>null),null);
+  for (const fail of [async()=>{throw Error("unavailable");},async l=>new Float32Array(l.length)]) {
+    const fallback=await prepare(left,right,true,undefined,false,fail);
+    assert.equal(fallback.method,"filter");
+    assert.equal(fallback.leadMs,voice.leadMs);
+  }
+});
