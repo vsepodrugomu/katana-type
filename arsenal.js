@@ -3,6 +3,11 @@
 const Arsenal=(()=>{
   const weapons={
     katana:{name:"Катана",effect:"slash",hint:"удар катаной"},
+    ember:{name:"Огненный вихрь",effect:"split",hint:"огненный срез"},
+    frost:{name:"Первый снег",effect:"shatter",hint:"ледяной срез"},
+    moon:{name:"Затмение",effect:"pulse",hint:"лунный импульс"},
+    blossom:{name:"Сакура",effect:"scatter",hint:"взмах сакуры"},
+    storm:{name:"Гроза",effect:"cross",hint:"двойной удар"},
     axe:{name:"Топор",effect:"split",hint:"удар топором"},
     saw:{name:"Пила",effect:"saw",hint:"распил"},
     nata:{name:"Тесак",effect:"chop",hint:"удар тесаком"}
@@ -21,7 +26,54 @@ const Arsenal=(()=>{
     const path=(d,fill)=>'<path d="'+d+'" fill="'+fill+'"/>';
     const grip=Math.round(Math.max(72,w*.17));
     let shape="";
-    if(type==="axe") {
+    const blades={
+      ember:["#fa542c","#ffd97a","#821c1d","M84 33 Q236 41 328 12 Q304 56 84 54Z"],
+      frost:["#5abcec","#d9fbff","#355d99","M83 31 L272 24 326 10 307 32 270 42 83 51Z"],
+      moon:["#39364f","#ffdb83","#1e203c","M85 34 Q214 49 329 8 Q292 55 85 51Z"],
+      blossom:["#f390b7","#fff1dd","#934764","M85 32 Q213 38 286 26 L326 15 Q303 46 85 50Z"],
+      storm:["#26ceb4","#bdfcef","#135668","M84 29 L286 26 329 17 303 38 84 49Z"]
+    };
+    if (blades[type]) {
+      const [color,edge,hilt,outline]=blades[type];
+      const disk=(x,y,r,fill)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+fill+'"/>';
+      const facet="color-mix(in srgb,"+color+" 76%,var(--blade))";
+      shape=path(outline,edge);
+      if (type==="ember") {
+        shape+=path("M85 32Q229 42 328 12Q272 46 85 49Z",facet)
+          +path("M89 33L134 41 123 34 180 38 167 34 225 37 215 32 278 26 264 25 322 15Q240 36 85 29Z",hilt)
+          +path("M103 47L132 41 126 46 179 40 158 45 234 38Q169 49 103 47",edge)
+          +path("M74 29L54 9 77 17 91 9 86 31 107 48 89 47 79 70 69 60 70 44 55 43Z",color);
+      } else if (type==="frost") {
+        shape+=path("M84 30L270 23 327 10 299 29 260 36 84 47Z",facet)
+          +path("M92 30L265 24 208 33 189 29 126 38Z",hilt)
+          +path("M90 47L146 31 130 44 222 26 204 39 230 27 259 36 315 15 299 30Z","#ffffff88")
+          +path("M71 23L78 3 87 28 103 41 87 48 79 70 71 52 63 42Z",edge);
+      } else if (type==="moon") {
+        shape+=path("M85 33Q214 47 329 8Q270 53 85 47Z",facet)
+          +path("M84 35Q203 49 287 25 Q219 49 84 42Z","#121325")
+          +disk(79,40,26,edge)+disk(79,40,21,hilt)+disk(82,37,15,edge)+disk(88,33,14,hilt);
+        for(let i=0;i<5;i++)shape+=disk(109+i*13,41,3-i*.45,edge);
+      } else if (type==="blossom") {
+        shape+=path("M85 31Q209 37 286 25L326 15 Q271 43 85 46Z",facet);
+        for(let i=0;i<6;i++) {
+          const a=i*Math.PI/3;
+          shape+=disk(79+Math.cos(a)*16,39+Math.sin(a)*16,11,color)
+            +disk(79+Math.cos(a)*17,39+Math.sin(a)*17,6,edge);
+        }
+        shape+=disk(79,39,12,hilt);
+        for(let i=0;i<6;i++) shape+='<path d="M0 0Q5 -9 13 -4Q9 4 0 0" transform="translate('+(112+i*24)+' '+(40-i%2*4)+')" fill="'+edge+'"/>';
+      } else {
+        shape+=path("M84 28L287 25 329 17 298 34 84 45Z",facet)
+          +path("M84 28L291 25 225 32 238 28 156 37 174 31 84 39Z",hilt)
+          +path("M89 43L167 31 150 38 235 28 218 35 301 26 200 40 211 34 132 44 148 37Z",edge)
+          +path("M68 35L99 6 86 31 100 32 61 74 72 46 59 45Z",edge);
+      }
+      shape+=rect(6,30,68,20,hilt,6)+rect(8,30,58,20,wrap,4)+rect(3,29,9,22,edge,3)
+        +rect(66,28,8,24,edge,1)+rect(86,30,13,20,steel,2)+rect(90,31,3,18,color)
+        +path("M12 32H66V35H12Z","#fff5");
+      for(let x=19;x<66;x+=14)shape+=path("M"+x+" 36l5 4-5 4-5-4Z",edge);
+      shape+=path("M10 50Q26 65 43 54L59 61Q33 74 10 50",color);
+    } else if(type==="axe") {
       // Trace the supplied frame in its original coordinates, then rotate the whole
       // tool as a unit. The hidden section of the haft follows the visible curve.
       return `<svg class="weaponArt hatchet" aria-hidden="true" viewBox="-21 -54 337 142">
@@ -165,7 +217,7 @@ const Arsenal=(()=>{
     if(!el?.clientWidth) return;
     const kick={katana:"translateX(4px)",axe:"translateY(3px) rotate(.3deg)",saw:"translateX(-8px)",nata:"rotate(.4deg)"};
     el.getAnimations().forEach(a=>a.cancel());
-    el.animate([{transform:"none"},{transform:kick[idOf(preferences.weapon)],offset:.23},{transform:"none"}],
+    el.animate([{transform:"none"},{transform:kick[idOf(preferences.weapon)] || kick.katana,offset:.23},{transform:"none"}],
       {duration:185,easing:"ease-out"});
   }
   return {mount,sync,update,prepare,selected,effect,recoil,illustration,weapons};

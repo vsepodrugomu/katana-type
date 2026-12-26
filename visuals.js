@@ -187,6 +187,7 @@ const Visuals = (() => {
   function burst(x,y,intensity) {
     const size = scene.preview ? .6 : 1;
     if (preferences.rhythm==="water") return ripple(x,y,intensity);
+    if (flowing.includes(preferences.rhythm)) return;
     if (preferences.rhythm === "ripple") {
       particles.push({x,y,life:1,speed:(85+intensity*65)*size,ring:true});
     } else if (preferences.rhythm === "sparks") {
@@ -246,6 +247,112 @@ const Visuals = (() => {
     }
   }
 
+  // Use one analyser and draw at the edges, keeping the typing rows clear.
+  const flowing=["aurora","silk","meteor","orbit"];
+  function drawFlow(ctx,w,h,now,intensity,style) {
+    const preview=scene.preview,t=now*.001,light=document.documentElement.classList.contains("light");
+    const power=Math.min(1,low*.66+mid*.28+.38*hit+.42*beat);
+    const tint=(offset,brightness=68)=>"hsl("+((hue+offset+720)%360)+" 91% "+(light?brightness*.52:brightness)+"%)";
+    const amp=f=>{
+      if (analyser && !preview) return spectrum[1+Math.floor(f*f*161)]/255;
+      const band=f<.32?low:f<.65?mid:high;
+      return Math.max(.02,band*(.68+.26*Math.cos(f*41-t*3)+.18*Math.sin(f*21+t*2)));
+    };
+    ctx.save();
+    ctx.globalCompositeOperation=light?"source-over":"lighter";
+    ctx.lineJoin="round";
+    const grad=ctx.createLinearGradient(0,0,w,0);
+    for(let i=0;i<5;i++) grad.addColorStop(i/4,tint(-64+36*i));
+    const scale=preview?.48:Math.min(1.45,h/800);
+    if (style==="aurora") {
+      const n=preview?80:192;
+      for(let j=0;j<2;j++) {
+        const extent=preview?h*.75:h*.22;
+        const path=new Path2D();
+        for(let i=0;i<=n;i++) {
+          const f=i/n,x=f*w;
+          const ridge=.51+.18*Math.sin(6*f+t+j)+.13*Math.sin(14*f-t*.8+j)+.12*Math.cos(23*f+t*.7);
+          const y=extent*(ridge+.16*power)+j*extent*.19;
+          const depth=extent*(.27+.54*amp(Math.abs(f*2-1))+.29*power);
+          const color=tint(-63+128*f+25*j);
+          const column=ctx.createLinearGradient(x,y-depth,x,y);
+          column.addColorStop(0,"transparent");column.addColorStop(.85,color);column.addColorStop(1,"transparent");
+          ctx.fillStyle=column;
+          ctx.globalAlpha=intensity*(.28+power*.33)*(.84+.16*Math.cos(f*175+2*t));
+          ctx.fillRect(x,y-depth,w/n+.5,depth);
+          path.lineTo(x,y-depth*.13);
+        }
+        ctx.strokeStyle=grad;ctx.lineWidth=1.3;ctx.globalAlpha=intensity*(.31+power*.38);ctx.stroke(path);
+      }
+      for(let i=0;i<96;i++){
+        const f=(i*.618034)%1,y=(.5+.47*Math.sin(i*18.7+t*.2))*h*(preview?.96:.32);
+        ctx.globalAlpha=intensity*(.49+.42*Math.cos(t*2+i));
+        ctx.fillStyle=tint(f*110-55,85);
+        const d=(1.5+high*2+beat)*scale;
+        ctx.fillRect(w*f,y,d,d);
+      }
+    } else if (style==="silk") {
+      const ht=preview?h*.42:h*.105;
+      ctx.strokeStyle=grad;
+      for (let k=0;k<21;k++) {
+        const z=k/20;
+        ctx.beginPath();
+        for(let j=0;j<=144;j++){
+          const f=j/144, a=f*tau;
+          const wave=Math.sin(a*1.5+z*2+t*1.1)*.52+Math.cos(a*3.2-t+z*1.5)*.24+
+            Math.sin(a*6+t*2+z)*(.06+high*.18);
+          const v=wave*(.75+power*.9)+.46*(z-.5)+amp(Math.abs(2*f-1))*.18;
+          ctx.lineTo(f*w,h-ht*(1.18+v));
+        }
+        ctx.lineWidth=k%10===0?1.8:1;
+        ctx.globalAlpha=intensity*(k%10===0?.84:.19);
+        ctx.stroke();
+      }
+    } else if (style==="orbit") {
+      const radius=preview?h*.37:Math.min(w*.26,h*.245);
+      const n=preview?60:180;
+      ctx.translate(w*.5,preview?h*.52:h*.48);
+      for (let i=0;i<3;i++) {
+        ctx.save();
+        ctx.rotate(i*1.07+t*.12);ctx.beginPath();
+        ctx.ellipse(0,0,radius*(1.1+power*.28),radius*.6,0,0,tau);
+        ctx.lineWidth=1.4;ctx.strokeStyle=tint(52*i-44);
+        ctx.globalAlpha=intensity*.26;ctx.stroke();
+        const a=t*(1+i*.36);
+        ctx.beginPath();ctx.arc(Math.cos(a)*radius*(1.1+power*.28),Math.sin(a)*radius*.6,scale*(4+beat*3),0,tau);
+        ctx.globalAlpha=intensity;ctx.fillStyle=tint(i*40,80);ctx.fill();
+        ctx.restore();
+      }
+      for(let i=0;i<n;i++) {
+        const a=tau*i/n, x=Math.cos(a),y=Math.sin(a),energy=amp(Math.abs(i*2/n-1));
+        const start=radius*(.94+.08*beat+.04*hit),end=start+radius*(.033+.48*energy**2);
+        ctx.strokeStyle=tint(x*58+y*25,72);ctx.globalAlpha=intensity*(.15+.72*y*y);
+        ctx.lineWidth=preview?1.4:2.5;
+        ctx.beginPath();ctx.moveTo(start*x,start*y);ctx.lineTo(end*x,end*y);ctx.stroke();
+        ctx.fillStyle=tint(x*90,80);
+        ctx.fillRect(end*1.055*x,end*1.055*y,2*scale,2*scale);
+      }
+    } else {
+      const count=preview?15:44;
+      for (let i=0;i<count;i++) {
+        const z=(i*.618034)%1;
+        const p=(z+t*(.21+z*.32))%1;
+        const x=(((i*.3977)%1)*1.48-.45*p)*w,y=(p*1.45-.22)*h;
+        const len=(45+100*z+75*power)*scale;
+        const color=tint(z*170-70);
+        const trail=ctx.createLinearGradient(x,y,x+len,y-len*.74);
+        trail.addColorStop(0,color);trail.addColorStop(1,"transparent");
+        ctx.strokeStyle=trail;ctx.lineWidth=scale*(1+2*z);
+        const dim=!preview && Math.abs(y/h-.5)<.2;
+        ctx.globalAlpha=Math.min(1,intensity*(.42+.5*z+.38*power)*(dim?.27:1));
+        ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+len,y-len*.74);ctx.stroke();
+        ctx.fillStyle=tint(z*120,89);
+        ctx.beginPath();ctx.arc(x,y,scale*(1+2*z+beat*1.6),0,tau);ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
   function rhythm(ctx,w,h,dt,now) {
     const preview = scene.preview;
     beat *= Math.exp(-7*dt);
@@ -266,7 +373,8 @@ const Visuals = (() => {
       onset=level>.14 && level>bass+.055 && now-lastBeat>190;
       bass+=(level-bass)*(1-Math.exp(-7*dt));
     }
-    if (preferences.rhythm==="water") listenBands(preview,dt,now);
+    const style=preferences.rhythm;
+    if (style==="water" || flowing.includes(style)) listenBands(preview,dt,now);
     if (!preview) for (const {glyph,word} of pending) {
       if (glyph.isConnected) drawKey(glyph);
       else if (word?.isConnected) drawKey(word);
@@ -283,6 +391,7 @@ const Visuals = (() => {
       }
     }
     const intensity = preferences.rhythmLevel/100;
+    if (flowing.includes(style)) return drawFlow(ctx,w,h,now,intensity,style);
     if (preferences.rhythm==="water") return drawWater(ctx,dt,now,intensity,document.documentElement.classList.contains("light"));
     if (preferences.rhythm==="spectrum") {
       const step = preview ? 7 : 12;

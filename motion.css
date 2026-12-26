@@ -56,12 +56,12 @@
 #demo svg { width:18px; height:18px; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; fill:none }
 #demo:hover { color:var(--accent) }
 svg.weaponArt { width:100%; height:100%; display:block; stroke:none; pointer-events:none; overflow:visible }
-#weaponList { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:9px; margin:1px 0 8px }
+#weaponList { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px; margin:1px 0 8px }
 #weaponList button {
   position:relative; font-size:15px; color:#b6b7c1; background:#1b1b20; border-radius:6px;
   padding:12px 9px 7px; border:1px solid #33343b; text-align:center;
 }
-#weaponList .weaponArt { height:32px; margin-bottom:6px }
+#weaponList .weaponArt { height:39px; margin-bottom:6px }
 #weaponList button:hover { color:white; border-color:#67676f }
 #weaponList [aria-pressed=true], #weaponList [aria-pressed=true]:hover {
   color:#fff; border-color:var(--red); background:linear-gradient(115deg,#ff576417,#ff576406),#19191e;
@@ -256,3 +256,41 @@ body.inSong #petCorner { width:min(15vw,19vh,185px) }
   #keyTest { flex-wrap:wrap }
   #tryKeys { flex-basis:100% }
 }
+@font-face { font-family:Manrope; src:url(assets/manrope-latin.woff2) format("woff2"); font-display:swap; unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2190-21FF }
+@font-face { font-family:Manrope; src:url(assets/manrope-cyrillic.woff2) format("woff2"); font-display:swap; unicode-range:U+0400-04FF,U+2116 }
+@font-face { font-family:Golos; src:url(assets/golos-text-latin.woff2) format("woff2"); font-display:swap; unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2190-21FF }
+@font-face { font-family:Golos; src:url(assets/golos-text-cyrillic.woff2) format("woff2"); font-display:swap; unicode-range:U+0400-04FF,U+2116 }
+@font-face { font-family:Ubuntu; src:url(assets/ubuntu-latin.woff2) format("woff2"); font-display:swap; unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2190-21FF }
+@font-face { font-family:Ubuntu; src:url(assets/ubuntu-cyrillic.woff2) format("woff2"); font-display:swap; unicode-range:U+0400-04FF,U+2116 }
+@font-face { font-family:Russo; src:url(assets/russo-one-latin.woff2) format("woff2"); font-display:swap; unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2190-21FF }
+@font-face { font-family:Russo; src:url(assets/russo-one-cyrillic.woff2) format("woff2"); font-display:swap; unicode-range:U+0400-04FF,U+2116 }
+@font-face { font-family:Play; src:url(assets/play-latin.woff2) format("woff2"); font-display:swap; unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2190-21FF }
+@font-face { font-family:Play; src:url(assets/play-cyrillic.woff2) format("woff2"); font-display:swap; unicode-range:U+0400-04FF,U+2116 }
+@font-face { font-family:Lora; src:url(assets/lora-latin.woff2) format("woff2"); font-display:swap; unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2190-21FF }
+@font-face { font-family:Lora; src:url(assets/lora-cyrillic.woff2) format("woff2"); font-display:swap; unicode-range:U+0400-04FF,U+2116 }
+@font-face { font-family:Mono; src:url(assets/ibm-plex-mono-latin.woff2) format("woff2"); font-display:swap; unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2190-21FF }
+@font-face { font-family:Mono; src:url(assets/ibm-plex-mono-cyrillic.woff2) format("woff2"); font-display:swap; unicode-range:U+0400-04FF,U+2116 }
+@font-face { font-family:Jura; src:url(assets/jura-latin.woff2) format("woff2"); font-display:swap; unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2190-21FF }
+@font-face { font-family:Jura; src:url(assets/jura-cyrillic.woff2) format("woff2"); font-display:swap; unicode-range:U+0400-04FF,U+2116 }
+@font-face { font-family:Yanone; src:url(assets/yanone-kaffeesatz-latin.woff2) format("woff2"); font-display:swap; unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2190-21FF }
+@font-face { font-family:Yanone; src:url(assets/yanone-kaffeesatz-cyrillic.woff2) format("woff2"); font-display:swap; unicode-range:U+0400-04FF,U+2116 }
+@font-face { font-family:Unbounded; src:url(assets/unbounded-latin.woff2) format("woff2"); font-display:swap; unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2190-21FF }
+@font-face { font-family:Unbounded; src:url(assets/unbounded-cyrillic.woff2) format("woff2"); font-display:swap; unicode-range:U+0400-04FF,U+2116 }
+@font-face { font-family:Neucha; src:url(assets/neucha-latin.woff2) format("woff2"); font-display:swap; unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2190-21FF }
+@font-face { font-family:Neucha; src:url(assets/neucha-cyrillic.woff2) format("woff2"); font-display:swap; unicode-range:U+0400-04FF,U+2116 }
+@font-face { font-family:Merri; src:url(assets/merriweather-latin.woff2) format("woff2"); font-display:swap; unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2190-21FF }
+@font-face { font-family:Merri; src:url(assets/merriweather-cyrillic.woff2) format("woff2"); font-display:swap; unicode-range:U+0400-04FF,U+2116 }
+
+#landscape,#scenePreview { pointer-events:none; inset:0; width:100%; height:100% }
+#landscape { position:fixed; mask-image:linear-gradient(to bottom,#0008,#000e 19%,#0004 36%,#0002 50%,#0004 68%,#000e 91%,#000b) }
+#scenePreview { position:absolute; object-fit:cover; mask-image:linear-gradient(90deg,black,#0005 32%,#0005 68%,black) }
+.light #landscape { mask-image:linear-gradient(#0005,#0009 20%,#0001 44%,#0002 65%,#0008) }
+#sceneCards { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin:4px 0 12px }
+#sceneCards button { color:#c9c8d0; background:#1b1b20; border:1px solid #383841; overflow:hidden; padding:0 0 6px; font-size:14px }
+#sceneCards canvas { display:block; width:100%; aspect-ratio:2/1; margin-bottom:5px; background:var(--background) }
+#sceneCards button:hover { border-color:#95959b; color:white }
+#sceneCards [aria-pressed=true] { border-color:var(--red); color:white; background:#362129 }
+#sceneCards [data-scene=off] canvas { background:linear-gradient(150deg,transparent 49%,#ffffff40 50%,transparent 51%),var(--background) }
+#cueWord.songMark { color:inherit; font-weight:400 }
+#atmosphere,#visualPreview { image-rendering:auto }
+@media(max-width:620px) { #sceneCards { grid-template-columns:repeat(3,minmax(0,1fr)) } }

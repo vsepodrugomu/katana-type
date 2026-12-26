@@ -103,8 +103,21 @@ const SongSearch = (() => {
     youll:"youwill",theyll:"theywill",cant:"cannot",dont:"donot",doesnt:"doesnot",
     didnt:"didnot",isnt:"isnot",arent:"arenot",wont:"willnot",wouldnt:"wouldnot",
     couldnt:"couldnot",shouldnt:"shouldnot",hasnt:"hasnot",havent:"havenot",
-    gonna:"goingto",wanna:"wantto",gotta:"gotto"
+    gonna:"goingto",wanna:"wantto",gotta:"gotto",lemme:"letme",kinda:"kindof",
+    mustnt:"mustnot",itll:"itwill",couldve:"couldhave",
+    shouldve:"shouldhave",wouldve:"wouldhave",theyve:"theyhave"
   }));
+  // Number words are comparable with digits only inside a bounded gap.
+  // Never treat homophones or a string of digits as a match on their own.
+  const numbers=new Map();
+  for (const list of ["zero one two three four five six seven eight nine ten eleven twelve",
+    "ноль один два три четыре пять шесть семь восемь девять десять одиннадцать двенадцать"])
+    list.split(" ").forEach((w,i)=>numbers.set(w,String(i)));
+  function variant(a,b) {
+    if (numbers.get(a)===b || numbers.get(b)===a) return true;
+    if (a.length<3 || b.length<3 || !/([aeiouy])\1\1/.test(a+" "+b)) return false;
+    return a.replace(/([aeiouy])\1+/g,"$1")===b.replace(/([aeiouy])\1+/g,"$1");
+  }
   function spoken(word) {
     const key=normalize(word);
     if (/^[а-яё]+$/i.test(key)) return key.replace(/(.)\1{2,}/g,"$1");
@@ -135,7 +148,7 @@ const SongSearch = (() => {
         } else if (j+1<stop && a[i]===b[j]+b[j+1] && b[j] && b[j+1] && heard.starts[j+1]-finish<500) {
           gap.push({i,j:j+1,start,end:heard.ends[j+1]});
           i++; j+=2;
-        } else if (near(a[i],b[j])) {
+        } else if (variant(a[i],b[j]) || near(a[i],b[j])) {
           gap.push({i,j,start,end:finish});
           i++; j++;
         } else break;
@@ -163,27 +176,33 @@ const SongSearch = (() => {
     }
     const stride=b.length+1;
     if (a.length<3 || b.length<3 || (a.length+1)*stride>9000000) return null;
-    const scores=new Uint32Array((a.length+1)*stride);
+    // Only the two live score rows and a byte per traceback step are needed.
+    const path=new Uint8Array((a.length+1)*stride);
+    let above=new Uint32Array(stride),row=new Uint32Array(stride);
     // When the same line occurs twice, favour the rendition nearest its existing cue.
     // Time breaks ties only, it cannot outweigh a single additional lexical match.
     const unit=original.timed ? 65536 : 1;
     for (let i=1;i<=a.length;i++) {
-      const row=i*stride;
+      const base=i*stride;
       for (let j=1;j<=b.length;j++) {
-        const p=row+j;
-        const previous=Math.max(scores[p-1],scores[p-stride]);
-        const adjacent=i>1 && j>1 && a[i-2]===b[j-2];
+        const p=base+j;
+        const left=row[j-1]>above[j];
+        row[j]=left ? row[j-1] : above[j];
+        path[p]=left ? 1 : 0;
         if (a[i-1] && a[i-1]===b[j-1]) {
           const close=original.timed ? Math.max(0,20-Math.floor(Math.abs(original.starts[i-1]-heard.starts[j-1])/400)) : 0;
-          scores[p]=Math.max(previous,scores[p-stride-1]+unit*(Math.min(8,a[i-1].length)+(adjacent?3:0))+close);
-        } else scores[p]=previous;
+          const adjacent=i>1 && j>1 && a[i-2]===b[j-2];
+          const score=above[j-1]+unit*(Math.min(8,a[i-1].length)+(adjacent?3:0))+close;
+          if (score>row[j]) { row[j]=score; path[p]=2; }
+        }
       }
+      const swap=above; above=row; row=swap;
     }
     const pairs=[];
     for (let i=a.length,j=b.length;i>0 && j>0;) {
       const p=i*stride+j;
-      if (scores[p]===scores[p-stride]) i--;
-      else if (scores[p]===scores[p-1]) j--;
+      if (path[p]===0) i--;
+      else if (path[p]===1) j--;
       else pairs.push([--i,--j]);
     }
     if (pairs.length<2 || pairs.length/b.length<.25) return null;

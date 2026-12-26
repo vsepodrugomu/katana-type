@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; media-src blob: https:; frame-src https://w.soundcloud.com katana-player://youtube; img-src 'self' blob: https://i.ytimg.com https://*.sndcdn.com https://*.userapi.com https://*.vk.com https://*.vk.ru https://*.vkuser.net https://*.vk-cdn.net https://*.yandex.net https://*.yandex.ru https://*.yandex.com https://*.yastatic.net https://*.vkuserphoto.ru; connect-src 'self' wss://katana-type-rooms.taitzininja.workers.dev https://katana-type-scores.taitzininja.workers.dev https://lrclib.net https://api.lyrics.ovh; object-src 'none'; base-uri 'none'">
-  <title>Katana Type — игра на скорость печати</title>
+  <title>Katana Type</title>
   <link rel="icon" href="assets/keyboard.svg">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="settings.css">
@@ -27,6 +27,7 @@
   <script defer src="blade.js"></script>
   <script defer src="effects.js"></script>
   <script defer src="typing-sound.js"></script>
+  <script defer src="scenery.js"></script>
   <script defer src="visuals.js"></script>
   <script defer src="settings.js"></script>
   <script defer src="game.js"></script>
@@ -46,6 +47,7 @@
   <script defer src="rooms.js"></script>
 </head>
 <body>
+  <canvas id="landscape" aria-hidden="true" hidden></canvas>
   <canvas id="atmosphere" aria-hidden="true"></canvas>
   <svg xmlns="http://www.w3.org/2000/svg" class="icons" aria-hidden="true">
     <symbol id="pet-cat" viewBox="0 0 220 170">
@@ -390,6 +392,11 @@
           </label>
           <label id="tempoLabel">Темп<select id="rate"><option value="0.5">0,5×</option><option value="0.65">0,65×</option><option value="0.75">0,75×</option><option value="0.85">0,85×</option><option value="0.9">0,9×</option><option value="1" selected>1×</option><option value="1.25">1,25×</option></select></label>
         </div>
+        <label id="songModeLabel">Соло<select id="songMode" aria-label="Режим песни">
+          <option value="manual">Печатать в своём темпе</option>
+          <option value="follow">Автопереход за вокалом</option>
+          <option value="watch">Авто · только курсор</option>
+        </select></label>
         <div class="trackFields">
           <img id="setupCover" class="trackCover" alt="" referrerpolicy="no-referrer" hidden>
           <input id="artist" maxlength="160" placeholder="Исполнитель" aria-label="Исполнитель">
@@ -454,6 +461,7 @@
       <button data-panel="profiles">Мои</button>
     </div>
     <div id="preview">
+      <canvas id="scenePreview" aria-hidden="true" hidden></canvas>
       <canvas id="visualPreview" aria-hidden="true"></canvas>
       <div id="timerPreview" class="timerStrip" aria-hidden="true">
         <div id="weaponPreview" class="timerIcon"></div>
@@ -472,15 +480,20 @@
         <label>Под бит песни<select id="rhythm">
           <option value="off">Без эффектов</option><option value="sparks">Искры</option>
           <option value="water">Цветная рябь</option><option value="ripple">Волны</option><option value="spectrum">Эквалайзер</option>
+          <option value="aurora">Северное сияние</option><option value="orbit">Звёздная орбита</option>
+          <option value="silk">Шёлковые волны</option><option value="meteor">Метеорный дождь</option>
         </select></label>
         <label>Яркость эффекта<input type="range" id="rhythmLevel" min="10" max="100" step="5"><output for="rhythmLevel"></output></label>
-        <label>Фон<select id="weather">
+        <label>Погода<select id="weather">
           <option value="off">Без осадков</option><option value="rain">Дождь</option><option value="snow">Снег</option><option value="sakura">Лепестки сакуры</option>
         </select></label>
-        <label>Густота фона<input type="range" id="density" min="10" max="100" step="5"><output for="density"></output></label>
+        <label>Густота осадков<input type="range" id="density" min="10" max="100" step="5"><output for="density"></output></label>
         <p id="rhythmInfo">В песне эффект реагирует на бас и верные нажатия. Фон виден во всех режимах.</p>
       </section>
       <section id="colors">
+        <select id="scenery" aria-label="Пейзаж" hidden></select>
+        <div id="sceneCards" role="group" aria-label="Фон игры"></div>
+        <label id="landscapeLevel">Яркость пейзажа<input id="sceneLevel" type="range" min="10" max="100" step="5"><output for="sceneLevel"></output></label>
         <div id="petThemes" aria-label="Темы с питомцами" role="group"></div>
         <div class="themes" id="themes"></div>
         <div id="petControls">
@@ -502,11 +515,35 @@
           <option value="Fira">Fira Sans</option><option value="Comfort">Comfortaa</option>
           <option value="Slab">Roboto Slab</option><option value="Exo">Exo 2</option>
           <option value="Oswald">Oswald</option><option value="Hand">Caveat</option>
+          <option value="Manrope">Manrope</option>
+          <option value="Golos">Golos Text</option>
+          <option value="Ubuntu">Ubuntu</option>
+          <option value="Russo">Russo One</option>
+          <option value="Play">Play</option>
+          <option value="Lora">Lora</option>
+          <option value="Mono">IBM Plex Mono</option>
+          <option value="Jura">Jura</option>
+          <option value="Yanone">Yanone Kaffeesatz</option>
+          <option value="Unbounded">Unbounded</option>
+          <option value="Neucha">Neucha</option>
+          <option value="Merri">Merriweather</option>
         </select></label>
         <label>Шрифт меню<select id="uiFont">
           <option value="Plex">IBM Plex Sans</option><option value="Fira">Fira Sans</option>
           <option value="Rubik">Rubik</option><option value="Exo">Exo 2</option>
           <option value="Slab">Roboto Slab</option><option value="system">Системный</option>
+          <option value="Manrope">Manrope</option>
+          <option value="Golos">Golos Text</option>
+          <option value="Ubuntu">Ubuntu</option>
+          <option value="Russo">Russo One</option>
+          <option value="Play">Play</option>
+          <option value="Lora">Lora</option>
+          <option value="Mono">IBM Plex Mono</option>
+          <option value="Jura">Jura</option>
+          <option value="Yanone">Yanone Kaffeesatz</option>
+          <option value="Unbounded">Unbounded</option>
+          <option value="Neucha">Neucha</option>
+          <option value="Merri">Merriweather</option>
         </select></label>
         <label>Размер<input type="range" id="size" min="65" max="155" step="5"><output for="size"></output></label>
         <label>Между буквами<input type="range" id="spacing" min="-3" max="15"><output for="spacing"></output></label>

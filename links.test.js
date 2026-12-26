@@ -265,3 +265,24 @@ test("a delayed player notification does not shift captured vocal samples",()=>{
   t.append({at:Math.round(2.84*16000),data:Float32Array.of(.25)});
   assert.equal(t.samples[13440],.25);
 });
+
+test("small late widget reports slow the cursor without rewinding or changing raw samples",()=>{
+  const track=new StreamTrack("SoundCloud",()=>{});
+  track.duration=90;
+  let sample;
+  track.onPosition=value=>{sample=value;};
+  track.report({position:12,paused:false});
+  track.updated-=145;
+  const before=track.currentTime;
+  track.report({position:12.08,paused:false});
+  assert.ok(track.currentTime>=before);
+  assert.equal(sample,12.08);
+  const residual=track.currentTime-12.08;
+  track.updated-=100;
+  assert.ok(track.currentTime-12.18<residual);
+  track.currentTime=12.1;
+  track.report({position:12.1,paused:false});
+  assert.equal(track.correction,0);
+  track.report({position:6,paused:false});
+  assert.ok(track.currentTime<6.1);
+});

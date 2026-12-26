@@ -4,7 +4,7 @@
 #lyricCue svg,#followSong { flex:none }
 #cueLine { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:pre; font:18px/1.5 Jet,monospace }
 #cueWord { font-weight:700 }
-.songMark { position:relative; color:var(--active); background:linear-gradient(to right,color-mix(in srgb,var(--red) 19%,transparent) var(--song-x),transparent var(--song-x)); border-radius:4px }
+.songMark { position:relative }
 .songMark::after { content:""; position:absolute; pointer-events:none; top:15%; height:70%; left:var(--song-x); width:2px; background:var(--red); border-radius:2px; box-shadow:0 0 5px color-mix(in srgb,var(--red) 35%,transparent) }
 #cueWord.songMark { display:inline-block }
 #nowPlaying .trackLevel { margin-left:auto; padding:0 }
@@ -68,10 +68,11 @@ body:has(#playerDock .youtube) { padding-block:70px 12px }
 #songTime { font-size:.8em; white-space:nowrap; color:var(--muted) }
 #transport { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:1.4em; margin-top:1em; color:var(--muted); font-size:16px }
 #transport button:hover, #jump { color:var(--red) }
-.inSong .active::before {
-  content:""; position:absolute; bottom:.14em; left:0; width:100%; height:3px;
-  background:var(--red); transform-origin:left; transform:scaleX(var(--beat,1));
-}
+.inSong #arena .active { color:inherit }
+.watchSong :is(.stats,.caret,#lyricCue,#summary,#recordCup,#improvement,.resultLinks) { display:none!important }
+.watchSong .active.waiting { opacity:1 }
+#songSetup #songModeLabel { margin-top:12px; justify-content:space-between }
+#songMode { max-width:80% }
 .inSong .waiting { opacity:.7 }
 .inSong .waiting .caret { visibility:hidden }
 .inSong .word { max-width:100%; overflow-wrap:anywhere; white-space:normal }

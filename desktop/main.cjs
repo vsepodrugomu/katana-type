@@ -35,6 +35,7 @@ async function start() {
       {label:"Вид",submenu:[{role:"togglefullscreen"}]}
     ]));
   } else window.removeMenu();
+  window.on("page-title-updated",event=>event.preventDefault());
   const page = window.webContents;
   let choosing=false;
   ipcMain.handle("song:choose",async event=>{
@@ -147,7 +148,7 @@ async function start() {
       preferences.pack="mixed";
       reset(true);
       if (typeof require !== "undefined" || dictionary.ru.length < 50000 || dictionary.en.length < 50000) return false;
-      for (const face of ["Fira","PTMono","Rubik","Slab","Comfort","Exo","Oswald","Hand"]) {
+      for (const face of ["Fira","PTMono","Rubik","Slab","Comfort","Exo","Oswald","Hand","Manrope","Golos","Ubuntu","Russo","Play","Lora","Mono","Jura","Yanone","Unbounded","Neucha","Merri"]) {
         const fonts = await document.fonts.load("20px " + face, "Ёж Hello");
         if (fonts.length < 2) throw Error("Missing font subset for " + face);
       }
@@ -211,6 +212,15 @@ async function start() {
       if ($("timeLabel").textContent !== "00:15" || document.querySelector("#weaponBar .weaponTime").style.transform !== "scaleX(0.5)")
         throw Error("Weapon timer failed");
       const key=key=>input.dispatchEvent(new KeyboardEvent("keydown",{key,bubbles:true,cancelable:true}));
+      for (const char of round.target) key(char);
+      $("audio").focus();
+      const press=new KeyboardEvent("keydown",{key:"Unidentified",code:"Space",bubbles:true,cancelable:true});
+      $("audio").dispatchEvent(press);
+      if (!press.defaultPrevented || round.index!==1 || round.cuts!==1) throw Error("Space on focused control");
+      for (const char of round.target) key(char);
+      input.dispatchEvent(new InputEvent("beforeinput",{inputType:"insertText",data:" ",bubbles:true,cancelable:true}));
+      if (round.cuts!==2 || round.index!==2) throw Error("Space via beforeinput");
+      reset(true);
       preferences.pet="cat";
       preferences.showPet=true;
       applyAppearance();

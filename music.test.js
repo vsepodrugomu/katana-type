@@ -417,3 +417,47 @@ test("long runs of repeated recognizer output reduce confidence",()=>{
   assert.ok(SongSearch.voiceQuality(good,"ru")>.9);
   assert.ok(SongSearch.voiceQuality([...good,...Array(30).fill("звук")],"ru")<.45);
 });
+
+test("recognition trims sustained quiet edges without moving the audio clock",()=>{
+  const {wav}=require("./vocal-filter.js");
+  const samples=new Float32Array(32000);
+  samples.fill(.25,8000,16000);
+  samples.fill(.25,24000,32000);
+  samples[880]=1;
+  const raw="[00:00:00.000 --> 00:00:01.300] слово\n[00:00:01.300 --> 00:00:02.000] снова";
+  const data=parse(toLyrics(raw,1350,wav(samples)),4000,{});
+  assert.deepEqual(data.starts,[1820,2820]);
+  assert.deepEqual(data.ends,[2390,3350]);
+  assert.equal(toLyrics(raw,0,wav(new Float32Array(32000).fill(.25))),toLyrics(raw));
+  assert.equal(toLyrics(raw,0,wav(new Float32Array(32000))),toLyrics(raw));
+});
+
+test("split English endings join only when adjacent",()=>{
+  const output=["[00:00:00.100 --> 00:00:00.300] we","[00:00:00.300 --> 00:00:00.500] 're",
+    "[00:00:01.000 --> 00:00:01.300] done","[00:00:03.000 --> 00:00:03.200] 's"].join("\n");
+  const parsed=parse(toLyrics(output),4000,{});
+  assert.deepEqual(parsed.words,["we're","done","'s"]);
+  assert.equal(parsed.ends[0],500);
+});
+
+test("recognition preserves a voice with opposite stereo polarity",async()=>{
+  const filter=require("./vocal-filter.js");
+  const left=Float32Array.from({length:16000},(_,i)=>.3*Math.sin(i*.18));
+  const right=left.map(x=>-x);
+  for(const clean of [true,false]){
+    const clip=await filter.prepare(left,right,clean);
+    assert.ok(clip && clip.bytes.subarray(44).some(n=>n!==0));
+    assert.deepEqual(clip.bytes,(await filter.prepare(left,null,clean)).bytes);
+  }
+  assert.equal(left[27],-right[27]);
+});
+
+test("anchored numbers and drawn-out vowels match without changing lyrics",()=>{
+  for (const [text,said] of [["ночью 3 ярких огня","ночью три ярких огня"],["only two free seats left","only 2 freeeee seats left"]]) {
+    const data=parse(text,6000,{});
+    const result=SongSearch.align(data,parse("[00:01]"+said,6000,{}));
+    assert.equal(result.coverage,1);
+    assert.equal(data.words.join(" "),text);
+  }
+  assert.equal(SongSearch.align(parse("1 2 3",6000,{}),parse("[00:01]one two three",6000,{})),null);
+});

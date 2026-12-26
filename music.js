@@ -90,7 +90,7 @@ function preview(message) {
     (!linkMode || draft.href===openedLink?.href);
   $("searchLyrics").disabled = !ready || !$("title").value.trim();
   $("songRoom").disabled = $("startSong").disabled = true;
-  setValue("startSong","Играть");
+  setValue("startSong",$("songMode").value==="watch"?"Слушать":"Играть");
   setValue("syncType", "");
   if (!ready) return;
   const {audio} = draft;
@@ -131,11 +131,10 @@ function loadText(value, source) {
   preview(source);
 }
 
-function applyTiming(reference,source,threshold) {
-  const original=Lyrics.parse(editor.value,draft.audio.duration*1000,{
+function applyTiming(reference,source,threshold,matched=null) {
+  const times=matched || SongSearch.align(Lyrics.parse(editor.value,draft.audio.duration*1000,{
     lower:$("lower").checked,strip:$("strip").checked
-  });
-  const times=SongSearch.align(original,reference,threshold);
+  }),reference,threshold);
   if (!times) return false;
   draft.aligned={text:editor.value,times,source,threshold,reference};
   preview((draft.geniusText===editor.value ? "Genius" : "Текст")+" · метки "+source+
@@ -295,7 +294,9 @@ async function recognizeVocal(align=false) {
     if (!best) return preview("Вокал не удалось разобрать. Выберите язык или вставьте текст.");
     transcripts.set(key,{value:best.value,heard:best.heard,fast:best.fast,checkedText:align ? editor.value : null});
     if (align) {
-      if (best.times && applyTiming(best.heard,"Whisper",.35)) return;
+      if (best.times && applyTiming(best.heard,"Whisper",.35,
+          original.words.every((word,i)=>word===item.data?.words[i]) &&
+          original.words.length===item.data?.words.length ? best.times : null)) return;
       return preview("Мало совпадений с вокалом. Сохранили исходный текст и метки.");
     }
     loadText(best.value,"Whisper · "+(best.quality<.45 ? "Возможно, слышен аккомпанемент. Проверьте язык и текст." :
@@ -879,9 +880,15 @@ $("songRoom").onclick=()=>{
   setup.addEventListener("close",()=>Rooms.track(item),{once:true});
   setup.close();
 };
+$("songMode").value=["follow","watch"].includes(preferences.songMode)?preferences.songMode:"manual";
+$("songMode").onchange=()=>{
+  preferences.songMode=$("songMode").value;
+  save();
+  preview();
+};
 $("startSong").onclick = () => {
   cancelSearch();
-  nextSong = {...draft.data,audio:draft.audio,lower:$("lower").checked,
+  nextSong = {...draft.data,audio:draft.audio,mode:$("songMode").value,lower:$("lower").checked,
     title:[$("artist").value.trim(),$("title").value.trim()].filter(Boolean).join(" — ") || "MP3",
     peaks:draft.peaks,offset:draft.offset || 0,
     rate:draft.audio.external ? 1 : Number($("rate").value)};
@@ -997,7 +1004,8 @@ function clearSongCursor() {
 }
 function moveSongCursor(cue,now,behind) {
   const {starts,ends}=round.song;
-  if (!preferences.songCursor || !behind || now<starts[cue]) return clearSongCursor();
+  const guide=round.song.mode==="watch";
+  if ((!guide && (!preferences.songCursor || !behind)) || cue>=starts.length || now<starts[cue]) return clearSongCursor();
   const offset=cue-Number(words.firstElementChild?.dataset.index);
   const target=words.children[offset];
   if (target!==markedWord) {
@@ -1041,7 +1049,7 @@ $("loopB").onclick=()=>{
 };
 $("loopClear").onclick=()=>{clearPractice();focusTyping();};
 function updateTrack() {
-  const {audio,starts,ends} = round.song;
+  const {audio,starts} = round.song;
   if (round.loop?.b && round.elapsed()>=round.loop.b) {
     const ended=audio.ended;
     round.seek(round.loop.a/1000);
@@ -1052,6 +1060,28 @@ function updateTrack() {
   const now=position+round.offset;
   const cue=round.cue(position);
   const upcoming=now<starts[cue];
+  const watch=round.song.mode==="watch";
+  if (!upcoming && cue<round.words.length && (watch || round.song.mode==="follow")) {
+    const old=round.index;
+    const completed=round.exact;
+    if (watch && cue<old) {
+      round.index=cue;
+      rebuildSong();
+    } else if (cue>old && round.catchUp(cue)) {
+      // Keep rows anchored during normal playback. Rebuilding the entire
+      // passage for every word makes the cursor jump to the left margin.
+      const target=words.children[cue-Number(words.firstElementChild?.dataset.index)];
+      if (!target || !current) rebuildSong();
+      else {
+        const previous=current;
+        previous.textContent=previous.dataset.text;
+        previous.className="word"+(watch?"":completed?" sliced":" skipped");
+        current=target;
+        paintEntry();
+        alignRows();
+      }
+    }
+  }
   if (round.lastCue!==cue || round.upcoming!==upcoming) {
     round.lastCue=cue;
     round.upcoming=upcoming;
@@ -1061,7 +1091,8 @@ function updateTrack() {
   }
   const behind=cue>round.index && cue<round.words.length;
   moveSongCursor(cue,now,behind);
-  if ($("followSong").hidden===behind) $("followSong").hidden=!behind;
+  const allowFollow=behind && !watch && round.song.mode!=="follow";
+  if ($("followSong").hidden===allowFollow) $("followSong").hidden=!allowFollow;
   const paused = audio.paused;
   const wait = starts[round.index] - now;
   const label = paused ? "Продолжить" : "Пауза";
@@ -1073,7 +1104,12 @@ function updateTrack() {
     $("pause").querySelector("path").setAttribute("d",paused ?
       "M3 1.5 14 8 3 14.5Z" : "M2 1h4v14H2zm8 0h4v14h-4z");
   }
-  if (!scrubbing) {
+  // Paint the lyric cursor every frame. Avoid invalidating the entire
+  // waveform on every refresh of high-frequency displays.
+  if (!scrubbing && (round.seekPaint===undefined || Math.abs(position-round.seekPaint)>=33 ||
+      paused!==round.seekPaused || audio.ended && round.seekPaint!==position)) {
+    round.seekPaint=position;
+    round.seekPaused=paused;
     $("liveSeek").value=position/1000;
     TrackView.show($("liveSeek"),position/1000,audio.duration);
     setValue("songTime",clockText(position/1000)+" / "+clockText(audio.duration));
@@ -1092,12 +1128,12 @@ function updateTrack() {
   else if (paused) message = "Пауза · Enter для продолжения";
   else if (!round.target) message = "Все слова пройдены";
   else if (wait > 650) message = "До слова " + Math.ceil(wait / 1000) + " с";
+  else if (watch) message="Авто · только курсор";
   else if (preferences.hints && (round.match || !preferences.auto) && !round.index) message = "Пробел — "+Arsenal.selected().hint;
   setValue("notice",message);
   if (!current) return;
   current.classList.toggle("waiting", wait > 650);
-  const span = ends[round.index] - starts[round.index];
-  current.style.setProperty("--beat", Math.min(1, Math.max(0,1 + wait / span)));
+
 }
 
 function shiftLyrics(ms) {
@@ -1140,6 +1176,7 @@ $("liveSeek").onchange=e=>{
   if (!round.song || finished) return;
   clearPractice();
   round.seek(e.target.valueAsNumber);
+  round.seekPaint=undefined;
   rebuildSong();
   refresh();
 };

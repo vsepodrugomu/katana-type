@@ -24,7 +24,7 @@ const decodeTheme = name => Object.fromEntries(themes[name].split(" ").map((hex,
   [Object.keys(colorNames)[i], "#" + hex]));
 const defaults = {
   ...decodeTheme("Ронин"), axeGrip:"#c4a37c", axeBlade:"#43373a", typeface:"Jet", size:100, spacing:0, gap:68, cursor:"bar",
-  songCursor:true, weapon:"katana", showWeapon:true, finishFX:"auto", uiFont:"Plex", uiMotion:"soft",
+  scenery:"off", sceneLevel:80, songCursor:true, weapon:"katana", showWeapon:true, finishFX:"auto", uiFont:"Plex", uiMotion:"soft",
   errorStyle:"hint", letters:"ink", voice:"steel", volume:80, pitch:100, particles:true, sounds:true,
   catFur:"#b69bef", pugFur:"#ffd69b", bunnyFur:"#fff9ee",
   pet:"cat", showPet:false, keySound:"mechanical", keyVolume:30,
@@ -95,6 +95,7 @@ function applyAppearance() {
   root.style.setProperty("--ui",(p.uiFont==="system" ? "" : p.uiFont+",")+'"Segoe UI",Arial,sans-serif');
   Arsenal.sync();
   root.classList.toggle("light", luminance(p.background) > .32);
+  Scenery.sync();
   document.querySelector("footer").hidden = !p.hints;
   document.querySelector('meta[name="theme-color"]').content = p.background;
   const bg = luminance(p.background) + .05;
@@ -173,6 +174,7 @@ function syncSettings() {
 }
 
 function setupSettings() {
+  Scenery.mount();
   if (window.gameDisplay) {
     $("screenOption").hidden=$("resolution").hidden=false;
     $("fullScreen").onchange=()=>window.gameDisplay.fullScreen($("fullScreen").checked);
@@ -270,6 +272,7 @@ function setupSettings() {
         $(b.dataset.panel).hidden = b !== tab;
       }
       $("panels").scrollTop = 0;
+      Scenery.sync();
       $("timerPreview").hidden=tab.dataset.panel!=="sword";
       sampleWords();
       Visuals.sync();

@@ -95,6 +95,7 @@ class StreamTrack {
     this.offset=0;
     this.position=0;
     this.updated=0;
+    this.correction=0;
     this.level=1;
   }
   get volume() { return this.level; }
@@ -107,17 +108,24 @@ class StreamTrack {
     this.analyzing=active;
     if (!this.disposed) this.send("volume",active ? 1 : this.level);
   }
+  // Keep the raw sample for capture. Only the displayed clock absorbs small
+  // late packets, slowing down briefly instead of crossing a cue twice.
+  predicted(now) {
+    if (this.paused || this.waiting) return this.position;
+    const dt=Math.max(0,Math.min(.25,(now-this.updated)/1000));
+    return this.position+dt+Math.max(0,this.correction-dt*.2);
+  }
   get currentTime() {
     const native=this.readPosition?.();
     if (Number.isFinite(native)) return Math.max(0,Math.min(this.duration,native+this.offset));
-    const delta=this.paused || this.waiting ? 0 : Math.min(.25,(performance.now()-this.updated)/1000);
-    return Math.max(0,Math.min(this.duration,this.position+this.offset+delta));
+    return Math.max(0,Math.min(this.duration,this.predicted(performance.now())+this.offset));
   }
   set currentTime(seconds) {
     this.ended=false;
     const from=this.position;
     this.position=Math.max(0,Math.min(this.duration,seconds));
     this.updated=performance.now();
+    this.correction=0;
     this.pendingSeek={target:this.position,from,at:this.updated};
     this.send("seek",this.position);
   }
@@ -134,6 +142,7 @@ class StreamTrack {
     }
     if (this.error) return;
     const now=performance.now();
+    const seeking=!!this.pendingSeek;
     if (this.pendingSeek && Number.isFinite(state.position)) {
       const age=now-this.pendingSeek.at;
       const diff=Math.abs(state.position-this.pendingSeek.target);
@@ -143,6 +152,7 @@ class StreamTrack {
       this.pendingSeek=null;
     }
     const running=!this.paused && !this.waiting;
+    const predicted=this.predicted(now);
     if (state.paused && !this.paused && !Number.isFinite(state.position))
       this.position=this.currentTime-this.offset;
     if (typeof state.paused==="boolean") this.paused=state.paused;
@@ -154,9 +164,12 @@ class StreamTrack {
       const position=Math.max(0,Math.min(this.duration ?? Infinity,state.position));
       this.waiting=!!state.waiting && !this.paused;
       // Duplicate widget polls must not rewind the interpolated playhead.
-      const duplicate=running && !this.paused && !this.waiting && !state.ended &&
+      const duplicate=!seeking && running && !this.paused && !this.waiting && !state.ended &&
         position<=this.position && this.position-position<.045;
       if (!duplicate) {
+        const late=predicted-position;
+        this.correction=running && !seeking && !this.paused && !this.waiting && !state.ended &&
+          !this.readPosition && late>0 && late<=.18 ? late : 0;
         this.position=position;
         this.updated=now;
         if (!this.waiting) this.onPosition?.(position);
@@ -183,6 +196,7 @@ class StreamTrack {
     if (!this.paused) this.position=this.currentTime-this.offset;
     clearTimeout(this.timeout);
     this.paused=true;
+    this.correction=0;
     this.waiting=false;
     if (!this.disposed) this.send("pause");
   }

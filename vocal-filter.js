@@ -137,6 +137,19 @@ const VoiceFilter = (() => {
       }
     }
     if (audible<80) return null;
+    // An inverted stereo copy cancels when downmixed. In that case use
+    // the stronger channel for recognition, leaving playback untouched.
+    if (right) {
+      let l=0,r=0,mix=0;
+      for (let i=first;i<=last;i+=7) {
+        const a=left[i],b=right[i];
+        l+=a*a; r+=b*b; mix+=(a+b)**2;
+      }
+      if (mix<.08*(l+r)) {
+        if (r>l) left=right;
+        right=null;
+      }
+    }
     const bands=includeBands ? toneBands(left,right) : null;
     const leadMs=Math.max(0,Math.floor(first/16)-200);
     const stop=last+1+3200;

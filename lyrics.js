@@ -177,8 +177,7 @@ const Lyrics = (() => {
       return first;
     }
 
-    catchUp() {
-      const target=this.cue();
+    catchUp(target=this.cue()) {
       if (target<=this.index || target>=this.words.length) return false;
       if (this.exact) this.commit(false);
       if (this.index<target) this.streak=0;

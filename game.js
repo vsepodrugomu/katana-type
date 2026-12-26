@@ -38,8 +38,11 @@ function syncControls() {
   }
 }
 
+let rowFrame=0;
 function reset(intro = false, song = null, race = null, match = null) {
   cancelAnimationFrame(timer);
+  cancelAnimationFrame(rowFrame);
+  rowFrame=0;
   if (round?.song) stopTrack(round.song.audio, song);
   document.querySelectorAll(".strike").forEach(fx => fx.remove());
   const contest=match || race;
@@ -63,6 +66,7 @@ function reset(intro = false, song = null, race = null, match = null) {
   $("numbers").hidden=!!race || !!match;
   $("restart").querySelector("kbd").nextSibling.textContent=race ? " к тренировке" : " заново";
   document.body.classList.toggle("inSong", !!song);
+  document.body.classList.toggle("watchSong",song?.mode==="watch" && !match);
   $("transport").hidden = $("nowPlaying").hidden = !song;
   $("roundRank").hidden = !!song;
   round.player = race?.player || preferences.player;
@@ -249,6 +253,13 @@ function finish(wpm, accuracy) {
   $("numbers").disabled = $("language").disabled = !!round.match;
   $("cutHint").hidden = true;
   if (round.song) stopTrack(round.song.audio);
+  if (round.song?.mode==="watch" && !round.match) {
+    setValue("roundTitle","Трек завершён");
+    setValue("again","Слушать снова");
+    $("summary").replaceChildren();
+    setValue("notice","");
+    return;
+  }
   if (round.match) Rooms.finish(wpm,accuracy);
   else saveResult(wpm,accuracy);
   if(round.ranked) {
@@ -313,11 +324,15 @@ const petTyping=(()=>{
 })();
 
 function enter(char) {
-  if (finished || pausedAt !== null) return;
+  if (finished || pausedAt !== null || round.song?.mode==="watch") return;
+  if (char==="\u00a0" || char==="\u3000") char=" ";
   const now = performance.now();
   if (round.song) {
-    if (round.song.audio.paused || round.song.audio.waiting || round.song.audio.seeking) return;
-    if (round.loop?.b && round.elapsed()>=round.loop.b) updateTrack();
+    if (round.song.audio.paused || round.song.audio.seeking || (round.song.audio.waiting && !(char===" " && round.entry))) return;
+    // Input can arrive between two display frames at a word boundary.
+    const position=round.elapsed();
+    if ((round.loop?.b && position>=round.loop.b) ||
+        (round.song.mode==="follow" && position+round.offset>=round.song.starts[round.index+1])) updateTrack();
     if (char!=="Backspace" && (!round.target || round.elapsed() < round.opens)) return;
   }
   if (round.elapsed(now) >= round.duration) return refresh(now);
@@ -384,7 +399,13 @@ function advanceWord(result, silent = false) {
     current=targets[Array.prototype.indexOf.call(targets,current)+1];
   } else current=current.nextElementSibling;
   paintEntry();
-  alignRows();
+  // Coalesce row measurements before the next paint instead of forcing
+  // layout in the input handler. Refill immediately at the end of a batch.
+  if (!current?.nextElementSibling) alignRows();
+  else if (!rowFrame) rowFrame=requestAnimationFrame(()=>{
+    rowFrame=0;
+    alignRows();
+  });
   if (!silent) play(result);
   if (result==="cut") requestAnimationFrame(()=>{
     if (!silent && !finished) petTyping.celebrate();
@@ -478,6 +499,15 @@ for (const dialog of document.querySelectorAll("dialog")) {
 
 document.addEventListener("keydown", e => {
   if (pausedAt !== null || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+  const space=e.code==="Space" || e.key===" " || e.key==="Spacebar" || e.key==="\u00a0" || e.key==="\u3000";
+  // A click can leave focus on a HUD button. While a word is in progress
+  // Space must commit it instead of activating that control a second time.
+  if (space && !finished && round.entry && !document.querySelector("dialog[open]")) {
+    e.preventDefault();
+    focusTyping();
+    if (!e.repeat) enter(" ");
+    return;
+  }
   if (e.target===$("liveRate")) return;
   if ((e.target===$("liveVolume") || e.target===$("liveSeek")) && /^(Arrow|Home|End|Page)/.test(e.key)) return;
   if (!$("languages").hidden) {
@@ -517,17 +547,22 @@ document.addEventListener("keydown", e => {
     return;
   }
   if (e.key === "Enter" && finished && !e.target.closest("button")) return restart();
-  if (e.key === " " && e.target.closest("button")) return;
+  if (space && e.target.closest("button")) return;
   if (finished) return;
-  if (e.key === "Backspace" || e.key.length === 1) {
+  if (space || e.key === "Backspace" || e.key.length === 1) {
     e.preventDefault();
     if (e.target.closest("button")) focusTyping();
-    enter(e.key);
+    enter(space ? " " : e.key);
   }
 });
 input.onpaste = e => e.preventDefault();
 input.ondrop = e => e.preventDefault();
 input.onbeforeinput = e => {
+  if (!e.isComposing && e.cancelable && e.inputType==="insertText" && /^[ \u00a0\u3000]$/.test(e.data)) {
+    e.preventDefault();
+    enter(" ");
+    return;
+  }
   if (e.inputType === "deleteContentBackward") {
     e.preventDefault();
     enter("Backspace");
