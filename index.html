@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; media-src blob: https:; frame-src https://w.soundcloud.com katana-player://youtube; img-src 'self' blob: https://i.ytimg.com https://*.sndcdn.com https://*.userapi.com https://*.vk.com https://*.vk.ru https://*.vkuser.net https://*.vk-cdn.net https://*.yandex.net https://*.yandex.ru https://*.yandex.com https://*.yastatic.net https://*.vkuserphoto.ru; connect-src https://katana-type-scores.taitzininja.workers.dev https://lrclib.net https://api.lyrics.ovh; object-src 'none'; base-uri 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; media-src blob: https:; frame-src https://w.soundcloud.com katana-player://youtube; img-src 'self' blob: https://i.ytimg.com https://*.sndcdn.com https://*.userapi.com https://*.vk.com https://*.vk.ru https://*.vkuser.net https://*.vk-cdn.net https://*.yandex.net https://*.yandex.ru https://*.yandex.com https://*.yastatic.net https://*.vkuserphoto.ru; connect-src 'self' https://katana-type-scores.taitzininja.workers.dev https://lrclib.net https://api.lyrics.ovh; object-src 'none'; base-uri 'none'">
   <title>Katana Type — игра на скорость печати</title>
   <link rel="icon" href="assets/keyboard.svg">
   <link rel="stylesheet" href="style.css">
@@ -26,6 +26,7 @@
   <script defer src="arsenal.js"></script>
   <script defer src="blade.js"></script>
   <script defer src="effects.js"></script>
+  <script defer src="typing-sound.js"></script>
   <script defer src="visuals.js"></script>
   <script defer src="settings.js"></script>
   <script defer src="game.js"></script>
@@ -43,6 +44,74 @@
 <body>
   <canvas id="atmosphere" aria-hidden="true"></canvas>
   <svg xmlns="http://www.w3.org/2000/svg" class="icons" aria-hidden="true">
+    <symbol id="pet-cat" viewBox="0 0 220 170">
+      <ellipse cx="112" cy="151" rx="90" ry="9" fill="#100f1c" opacity=".32"/>
+      <g stroke-linecap="round" stroke-linejoin="round" stroke-width="4" stroke="#302746">
+        <g fill="#ffda91" stroke="none">
+          <path d="M58 19a21 21 0 1 0 20 30A23 23 0 0 1 58 19"/>
+          <path d="M92 8q1 10 8 11-7 1-8 11-1-10-8-11 7-1 8-11M191 48q1 9 8 10-7 1-8 10-1-9-8-10 7-1 8-10M21 88q1 8 7 9-6 1-7 9-1-8-7-9 6-1 7-9"/>
+          <circle cx="73" cy="13" r="2"/><circle cx="177" cy="23" r="2.5"/><circle cx="34" cy="70" r="2"/>
+        </g>
+        <path d="M105 142C45 169 20 125 36 96s40-28 47-16-1 23-16 21-24 34 29 18" fill="var(--cat-tail,#9277d0)"/>
+        <path d="M42 96l12 6M51 85l9 9" stroke="var(--cat-mark,#674ba6)" stroke-width="6"/>
+        <path d="M62 145c-10-35 22-54 57-47 41 2 69 14 53 48-38 10-65 10-110-1Z" fill="var(--cat-shade,#9b80d3)"/>
+        <path d="M83 146q-3-30 30-28t34 30" fill="#fff1d7" stroke="none"/>
+        <path d="M63 81C59 63 58 41 64 36s28 14 35 17c10-3 32-3 42 0 6-5 24-23 30-20s6 33 2 46c24 41-13 57-54 57-52 0-81-23-56-55Z" fill="var(--cat-coat,#b69bef)"/>
+        <path d="M70 69l-1-22 19 14m65-1 14-15-1 22" fill="#f3a5be" stroke="none"/>
+        <path d="M107 53q3 19 11 19 6-1 8-20m-30 4 5 10 3-12m27-1 2 12 7-11" fill="var(--cat-stripe,#8561c3)" stroke="none"/>
+        <path d="M84 128q1-23 20-26t30 0q20 3 19 26-34 12-69 0" fill="#fff3db" stroke="none"/>
+        <path stroke="var(--cat-ink,#302746)" d="M82 89q7 9 16 0m41 0q8 9 16 0" fill="none" stroke-width="5"/>
+        <path d="M115 103h8l-4 4zM119 107q-4 7-10 3m10-3q4 7 10 3" fill="none" stroke-width="3"/>
+        <path d="M78 104h9m62 0h9" stroke="#f38da9" stroke-width="7"/>
+        <path d="M67 105l-20-4m20 11-17 3m121-10 20-4m-19 11 17 3" stroke="var(--cat-light,#e1cff9)" stroke-width="2.5"/>
+        <path d="M73 144c-2-17 29-20 32 0 2 11-30 11-32 0Zm56 0c1-18 29-18 32 0 1 11-33 11-32 0Z" fill="#ffefd7"/>
+      </g>
+    </symbol>
+    <symbol id="pet-pug" viewBox="0 0 220 170">
+      <ellipse cx="112" cy="151" rx="90" ry="9" fill="#100f1c" opacity=".32"/>
+      <g stroke-linecap="round" stroke-linejoin="round" stroke-width="4" stroke="#39282d">
+        <path d="M36 29c-9-10-20 2-12 11l14 10 10-15c4-11-8-15-12-6" fill="#fb9579" stroke="none"/>
+        <path d="M181 44l9-10m-3 22 13-2M29 77l-9-4" stroke="#f8c779" stroke-width="5"/>
+        <path d="M152 113c22-7 20-29 36-22 22 8 4 53-29 46l-1-15c35 1 26-24 23-11" fill="var(--pug-tail,#d89e67)"/>
+        <path d="M48 143c0-38 29-54 63-53 40 1 60 17 61 54-22 11-100 11-124-1Z" fill="var(--pug-shade,#edb879)"/>
+        <path d="M61 117q40 16 96-1l-6 15-46 17-44-17Z" fill="#67c7ac"/>
+        <path d="M50 86c-4-48 18-61 59-61s61 15 58 59c23 36-25 46-58 46S30 124 50 86Z" fill="var(--pug-coat,#ffd69b)"/>
+        <path d="M72 36c-16-5-41 5-44 20 0 11 10 32 18 32q8-1 10-23Zm73 0c15-6 41 5 44 20 0 11-10 32-18 32q-8-1-10-23Z" fill="#69483e"/>
+        <path d="M93 44q16-10 32 0m-42 9q7 6 16 2m18 0q10 4 17-3" stroke="var(--pug-mark,#dca369)" fill="none"/>
+        <g stroke="var(--pug-ink,#39282d)" fill="#573e37" stroke-width="3">
+          <ellipse cx="77" cy="78" rx="20" ry="21"/><ellipse cx="140" cy="78" rx="20" ry="21"/>
+          <path d="M80 109c-6-12 9-26 28-26 21 0 35 14 30 26q-7 14-30 9-21 6-28-9Z"/>
+        </g>
+        <g fill="#241b25"><circle cx="79" cy="78" r="11"/><circle cx="138" cy="78" r="11"/></g>
+        <g fill="white" stroke="none"><circle cx="75" cy="74" r="4"/><circle cx="134" cy="74" r="4"/></g>
+        <path d="M55 100h9m88 0h9" stroke="#f49879" stroke-width="7"/>
+        <path d="M99 111q-2 15 10 15t9-15" fill="#fa8a8b" stroke-width="3"/>
+        <path d="M97 91q12-5 23 0c-1 13-21 13-23 0Z" fill="#231c25"/>
+        <path d="M92 108q9 7 17-3 6 10 16 3m-16-3v-6" fill="none" stroke-width="3"/>
+        <path d="M47 145c0-18 32-21 34 0 0 10-35 10-34 0Zm89 0c0-20 33-19 34 0 0 10-35 10-34 0Z" fill="var(--pug-light,#ffdda5)"/>
+        <path d="M58 151v-5m10 5v-5m79 5v-5m10 5v-5" stroke="var(--pug-stripe,#ab7250)" stroke-width="2.5"/>
+      </g>
+    </symbol>
+    <symbol id="pet-bunny" viewBox="0 0 220 170">
+      <ellipse cx="112" cy="151" rx="90" ry="9" fill="#100f1c" opacity=".32"/>
+      <g stroke-linecap="round" stroke-linejoin="round" stroke-width="4" stroke="#514343">
+        <path d="M45 145Q10 129 17 107q20 1 31 25-11-39 1-43 16 17 9 47m103 9q13-34 39-34 1 21-39 34" fill="#6fbf95" stroke="#387969"/>
+        <path d="M173 62q0 26 9 48" stroke="#8bd0a0"/>
+        <g fill="#ffb5bd" stroke="none"><circle cx="172" cy="52" r="8"/><circle cx="181" cy="59" r="8"/><circle cx="178" cy="69" r="8"/><circle cx="167" cy="69" r="8"/><circle cx="163" cy="59" r="8"/><circle cx="172" cy="61" r="6" fill="#ffe090"/></g>
+        <path d="M42 44q1 9 8 10-7 1-8 10-1-9-8-10 7-1 8-10m146 35q2 8 7 9-5 1-7 9-1-8-7-9 6-1 7-9" fill="#f8eab9" stroke="none"/>
+        <circle cx="162" cy="126" r="17" fill="var(--bunny-tail,#fff3e4)"/>
+        <path d="M79 71C44 5 86-25 102 48l4 15h8c1-71 53-78 27 9 46 42 12 75-31 75S29 111 79 71Z" fill="var(--bunny-shade,#fff4e5)"/>
+        <path d="M85 65Q65 11 80 22q10 8 15 39m28-1q6-51 17-37 4 12-9 41" fill="#f6afae" stroke="none"/>
+        <path d="M57 108C47 85 74 59 106 59s62 24 52 50c-10 24-89 27-101-1Z" fill="var(--bunny-coat,#fff9ee)"/>
+        <path stroke="var(--bunny-ink,#514343)" d="M82 92v4m50-4v4" stroke-width="8"/>
+        <path d="M69 106h11m55 0h11" stroke="#ffa4a6" stroke-width="7"/>
+        <path stroke="var(--bunny-ink,#514343)" d="M104 101h7l-4 3Zm3 3q-2 6-7 3m7-3q3 6 7 3" fill="none" stroke-width="3"/>
+        <path d="M88 138c-12-18-35-3-29 9 4 8 31 7 29-9Zm41 0c10-18 34-3 29 9-5 8-31 7-29-9Z" fill="var(--bunny-light,#ffefdf)"/>
+        <path d="M101 127c11-10 30-5 22 12l-15 17-9-20Z" fill="#ffa55e" stroke-width="3"/>
+        <path d="M110 125q-10-17-2-13l6 7q13-16 8-3l-5 8" fill="#7dcc85" stroke-width="3"/>
+        <path d="M87 121c17-1 24 21 7 19q-12-2-15-9m53-9c-15-5-24 18-10 18q10 1 17-9" fill="var(--bunny-light,#fff8ed)" stroke-width="3"/>
+      </g>
+    </symbol>
     <symbol id="loadIcon" viewBox="0 0 24 24"><path d="M12 16V3M7 8l5-5 5 5M3 15v5h18v-5"/></symbol>
     <symbol id="note" viewBox="0 0 24 24"><path d="M9 17V5l12-2v12M9 9l12-2"/><ellipse cx="6" cy="17.5" rx="3" ry="2.5"/><ellipse cx="18" cy="15.5" rx="3" ry="2.5"/></symbol>
     <symbol id="person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4.25"/><path d="M4 21a8 7 0 0 1 16 0"/></symbol>
@@ -58,6 +127,7 @@
     <symbol id="down" viewBox="0 0 24 24"><path stroke-width="3" d="m3 7 9 10 9-10"/></symbol>
   </svg>
 
+  <div id="petCorner" hidden aria-hidden="true"><svg id="petArt" viewBox="0 0 220 170"><use/></svg></div>
   <header>
     <h1 aria-label="Katana Type">
       <svg viewBox="0 0 42 36" aria-hidden="true"><path d="M7 3h7l-4 18-9 9zm10 21L39 0 27 6 0 35l12-5 4-4 7 7h11L22 20z"/></svg>katana<span>type</span>
@@ -272,8 +342,8 @@
     <form method="dialog"><button class="close" aria-label="Закрыть">×</button></form>
     <h2 id="optionsTitle">Настройки</h2>
     <div class="tabs" id="tabs">
-      <button data-panel="colors">Цвета</button><button data-panel="textPanel">Текст</button>
-      <button data-panel="sword">Оружие</button><button data-panel="play">Игра</button>
+      <button data-panel="colors">Темы</button><button data-panel="textPanel">Текст</button>
+      <button data-panel="sword">Оружие</button><button data-panel="soundPanel">Звук</button><button data-panel="play">Игра</button>
       <button data-panel="visualPanel">Эффекты</button>
       <button data-panel="profiles">Мои</button>
     </div>
@@ -305,7 +375,12 @@
         <p id="rhythmInfo">В песне эффект реагирует на бас и верные нажатия. Фон виден во всех режимах.</p>
       </section>
       <section id="colors">
+        <div id="petThemes" aria-label="Темы с питомцами" role="group"></div>
         <div class="themes" id="themes"></div>
+        <label>Питомец<select id="pet"><option value="off">Без питомца</option><option value="cat">Котик</option><option value="pug">Мопс</option><option value="bunny">Зайчик</option></select></label>
+        <div id="petColors" class="colorGrid" hidden>
+          <button type="button" id="resetFur">Вернуть исходный цвет</button>
+        </div>
         <div class="colorGrid" id="palette"></div>
         <p id="contrast" hidden>Текст сливается с фоном. Выберите более контрастный цвет.</p>
       </section>
@@ -362,9 +437,34 @@
           <option value="ice">Хрусталь</option><option value="heavy">Тяжёлый клинок</option>
           <option value="retro">8 бит</option><option value="pulse">Лазер</option>
         </select></label>
-        <label>Громкость<input type="range" id="volume" min="0" max="100" step="5"><output for="volume"></output></label>
+        <label>Громкость удара<input type="range" id="volume" min="0" max="100" step="5"><output for="volume"></output></label>
         <label>Тон<input type="range" id="pitch" min="60" max="160" step="5"><output for="pitch"></output></label>
+      </section>
+      <section id="soundPanel" hidden>
         <label>Звуки игры<input id="sounds" type="checkbox"></label>
+        <label>Звук клавиш<select id="keySound">
+          <optgroup label="Клавиши">
+            <option value="writer">Печатная машинка</option>
+            <option value="mechanical">Механическая клавиатура</option>
+          </optgroup>
+          <optgroup label="Питомцы">
+            <option value="cat">Котик · Мрр</option>
+            <option value="pug">Мопс · Сопение</option>
+            <option value="bunny">Зайчик · Хруст морковки</option>
+          </optgroup>
+          <optgroup label="ASMR">
+            <option value="honey">Медовая клавиатура</option>
+            <option value="bamboo">Бамбук</option>
+            <option value="water">Капли воды</option>
+            <option value="paper">Карандаш по бумаге</option>
+          </optgroup>
+        </select></label>
+        <label>Громкость клавиш<input type="range" id="keyVolume" min="0" max="100" step="1"><output for="keyVolume"></output></label>
+        <div id="keyTest">
+          <input type="text" id="tryKeys" placeholder="Попробуйте напечатать здесь" aria-label="Проверить звук клавиш" autocomplete="off" spellcheck="false">
+          <button type="button" id="listenKeys"><svg><use href="#sound"/></svg>Послушать</button>
+        </div>
+        <p id="keyNotice" role="status"></p>
       </section>
       <section id="play" hidden>
         <section id="updater" hidden aria-label="Обновление игры">

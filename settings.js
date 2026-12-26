@@ -14,14 +14,20 @@ const themes = {
   "Закат": "241419 d8aba0 fff5dd ffbd5d ff706d ff8c52 ffd880 80514c ffd084 ff7343 ff7e27 ffffca",
   "Неон": "110c25 a9a1d0 ffffff 53ffdc ff609e bc96ff 62ffe5 574584 7bf9fc f14bc5 e45aff 89ffff",
   "Бумага": "fff6df 665849 291f1b 006352 b51830 9f2d18 a51f18 b9a687 5b5452 a83a24 c42221 ffa92a",
+  "Котик": "19162b bfb5db fff6ec ffd48a ff7e93 caa2ff f7bafd 686081 e8dfff bf98ff d29eff ffe6a8",
+  "Мопс": "251b19 d6bba9 fff4de 98e4cf ff8492 ffb577 ffd296 796254 ffe1b4 ff976b ffb26d fff1b6",
+  "Зайчик": "102520 a4caba f6ffed ffc4cf ff8086 9ae5b2 ffc9af 507566 d3fae4 f6a8bd a6f3c6 ffe5aa",
   "Снег": "f5f7fc 545e74 111426 1854ad c52146 274589 0051b8 aab5cf 454e70 455fc7 2865ff 1fcdea"
 };
+const pets={"Котик":"cat","Мопс":"pug","Зайчик":"bunny"};
 const decodeTheme = name => Object.fromEntries(themes[name].split(" ").map((hex, i) =>
   [Object.keys(colorNames)[i], "#" + hex]));
 const defaults = {
   ...decodeTheme("Ронин"), axeGrip:"#c4a37c", axeBlade:"#43373a", typeface:"Jet", size:100, spacing:0, gap:68, cursor:"bar",
   songCursor:true, weapon:"katana", showWeapon:true, finishFX:"auto", uiFont:"Plex", uiMotion:"soft",
   errorStyle:"hint", letters:"ink", voice:"steel", volume:80, pitch:100, particles:true, sounds:true,
+  catFur:"#b69bef", pugFur:"#ffd69b", bunnyFur:"#fff9ee",
+  pet:"off", keySound:"mechanical", keyVolume:30,
   auto:false, hints:true, length:"all", pack:"common",
   rhythm:reducedMotion.matches ? "off" : "sparks", rhythmLevel:65, weather:"off", density:45
 };
@@ -30,6 +36,31 @@ function luminance(hex) {
   const values = hex.slice(1).match(/../g).map(s => parseInt(s,16) / 255)
     .map(c => c <= .04045 ? c / 12.92 : ((c+.055)/1.055)**2.4);
   return values[0]*.2126 + values[1]*.7152 + values[2]*.0722;
+}
+
+// The same symbol is used for the theme preview and the in-game companion.
+// Clearing overrides restores the artist's original shading.
+function paintPets(pet) {
+  $("petCorner").hidden=$("petColors").hidden=pet==="off";
+  if (pet!=="off") {
+    $("petArt").querySelector("use").setAttribute("href","#pet-"+pet);
+    $("resetFur").disabled=preferences[pet+"Fur"]===defaults[pet+"Fur"];
+  }
+  const style=document.documentElement.style;
+  for (const animal of Object.values(pets)) {
+    const key=animal+"Fur", coat=preferences[key];
+    $(key).parentElement.hidden=animal!==pet;
+    const custom=coat!==defaults[key] && /^#[a-f0-9]{6}$/i.test(coat);
+    const dark=custom && luminance(coat)<.2;
+    const mix=amount=>"color-mix(in srgb,"+coat+" "+amount+"%,"+(dark ? "#fff4ea" : "#291d34")+")";
+    const tones={
+      coat, shade:mix(90), tail:mix(80), stripe:mix(62), mark:mix(72),
+      light:"color-mix(in srgb,"+coat+" 74%,#fff5e3)",
+      ink:dark ? "#fff5e3" : "#271c29"
+    };
+    for (const [part,tone] of Object.entries(tones))
+      style.setProperty("--"+animal+"-"+part,custom ? tone : "");
+  }
 }
 
 function applyAppearance() {
@@ -63,9 +94,13 @@ function applyAppearance() {
     const ratio = (luminance(p[key])+.05) / bg;
     return Math.max(ratio, 1/ratio) < 2;
   });
-  for (const button of $("themes").children) {
-    const colors = decodeTheme(button.textContent);
-    button.setAttribute("aria-pressed", Object.keys(colors).every(k => colors[k] === p[k]));
+  const pet=Object.values(pets).includes(p.pet) ? p.pet : "off";
+  root.dataset.pet=pet;
+  paintPets(pet);
+  for (const button of document.querySelectorAll("[data-theme]")) {
+    const name=button.dataset.theme;
+    const colors = decodeTheme(name);
+    button.setAttribute("aria-pressed", (pets[name] || "off")===pet && Object.keys(colors).every(k => colors[k] === p[k]));
   }
 }
 
@@ -122,6 +157,7 @@ function syncSettings() {
     if (el.type === "range") el.nextElementSibling.textContent = preferences[id] + "%";
   }
   syncControls();
+  TypingSound.sync();
   warmBlade();
   applyAppearance();
   sampleWords();
@@ -142,12 +178,22 @@ function setupSettings() {
   Arsenal.mount();
   setupProfiles();
   $("demo").onclick=()=>runDemo(true);
-  for (const [key,label] of Object.entries({...colorNames,axeBlade:"Лезвие",axeGrip:"Рукоять"})) {
+  $("resetFur").onclick=()=>{
+    if (!Object.values(pets).includes(preferences.pet)) return;
+    const key=preferences.pet+"Fur";
+    preferences[key]=defaults[key];
+    syncSettings();
+    save();
+  };
+  const furLabels=Object.fromEntries(Object.values(pets).map(pet=>[pet+"Fur","Цвет шерсти"]));
+  for (const [key,label] of Object.entries({...colorNames,...furLabels,axeBlade:"Лезвие",axeGrip:"Рукоять"})) {
     const cell = document.createElement("div");
     cell.innerHTML = '<label for="' + key + '">' + label + '</label><input type="color" id="' + key +
       '"><input type="text" spellcheck="false" maxlength="7" aria-label="' + label +
       ' HEX" id="' + key + 'Hex">';
-    $(["blade","grip","cut","spark","axeGrip","axeBlade"].includes(key) ? "metal" : "palette").append(cell);
+    const group=key in furLabels ? "petColors" :
+      ["blade","grip","cut","spark","axeGrip","axeBlade"].includes(key) ? "metal" : "palette";
+    $(group).append(cell);
     const hex = $(key+"Hex");
     hex.oninput = () => {
       if (!/^#?[0-9a-f]{6}$/i.test(hex.value)) return;
@@ -163,15 +209,31 @@ function setupSettings() {
     const colors = decodeTheme(name);
     const b = document.createElement("button");
     b.textContent = name;
+    b.dataset.theme=name;
+    if (pets[name]) {
+      const image=document.createElementNS("http://www.w3.org/2000/svg","svg");
+      image.setAttribute("aria-hidden","true");
+      image.setAttribute("viewBox","0 0 220 170");
+      const use=document.createElementNS(image.namespaceURI,"use");
+      use.setAttribute("href","#pet-"+pets[name]);
+      image.append(use);
+      const palette=document.createElement("span");
+      for (const color of [colors.accent,colors.typed,colors.active]) {
+        const dot=document.createElement("i");
+        dot.style.background=color;
+        palette.append(dot);
+      }
+      b.append(image,palette);
+    }
     b.style.background = colors.background;
     b.style.color = colors.active;
     b.style.setProperty("--chip",colors.accent);
     b.onclick = () => {
-      Object.assign(preferences, colors);
+      Object.assign(preferences, colors, {pet:pets[name] || "off"});
       syncSettings();
       save();
     };
-    $("themes").append(b);
+    $(pets[name] ? "petThemes" : "themes").append(b);
   }
   for (const id in defaults) {
     const el = $(id);
@@ -179,8 +241,12 @@ function setupSettings() {
       if (el.type === "checkbox") preferences[id] = el.checked;
       else if (el.type === "range") preferences[id] = el.valueAsNumber;
       else preferences[id] = el.value;
-      syncSettings();
+      if (id==="keyVolume") {
+        el.nextElementSibling.textContent=preferences.keyVolume+"%";
+        TypingSound.sync();
+      } else syncSettings();
       save();
+      if (id==="keySound") TypingSound.preview();
       if (["weapon","finishFX","particles"].includes(id)) runDemo(true);
       if (["letters","typeface"].includes(id)) runDemo(false);
     };
@@ -199,6 +265,18 @@ function setupSettings() {
     };
   }
   $("tabs").firstElementChild.click();
+  $("listenKeys").onclick=()=>TypingSound.preview();
+  $("keyVolume").onchange=()=>TypingSound.preview(1);
+  $("tryKeys").onkeydown=e=>{
+    if (!e.ctrlKey && !e.altKey && !e.metaKey && (e.key.length===1 || e.key==="Backspace")) {
+      TypingSound.cancel();
+      TypingSound.tap(e.key);
+    }
+  };
+  $("options").addEventListener("close",()=>{
+    TypingSound.cancel();
+    $("tryKeys").value="";
+  });
   $("listen").onclick = () => {
     stopDemo();
     previewStrike();

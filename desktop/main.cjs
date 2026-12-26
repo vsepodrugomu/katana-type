@@ -156,6 +156,36 @@ async function start() {
       }
       $("durations").children[1].click();
       $("settings").click();
+      if (!await TypingSound.warm()) throw Error("Missing typing samples");
+      const originalVolume=preferences.volume;
+      for (const button of $("petThemes").children) {
+        button.click();
+        const pet=preferences.pet;
+        const picker=$(pet+"Fur");
+        picker.value="#3485ac";
+        picker.dispatchEvent(new Event("input"));
+        if ($("petColors").hidden || picker.parentElement.hidden ||
+            $("petArt").querySelector("use").getAttribute("href")!=="#pet-"+pet ||
+            document.documentElement.style.getPropertyValue("--"+pet+"-coat")!=="#3485ac")
+          throw Error("Companion color");
+        $("resetFur").click();
+        if (preferences[pet+"Fur"]!==defaults[pet+"Fur"]) throw Error("Companion color reset");
+        if ($("petCorner").hidden || button.getAttribute("aria-pressed")!=="true" ||
+            preferences.keySound!=="mechanical") throw Error("Companion theme");
+      }
+      $("themes").firstElementChild.click();
+      if (!$("petCorner").hidden) throw Error("Pet not cleared");
+      $("tabs").querySelector('[data-panel="soundPanel"]').click();
+      const setKeys=(key,value)=>{
+        $(key).value=value;
+        $(key).dispatchEvent(new Event("input"));
+      };
+      setKeys("keyVolume",0);
+      if (!$("listenKeys").disabled || preferences.volume!==originalVolume) throw Error("Mute typing");
+      setKeys("keyVolume",37);
+      setKeys("keySound","honey");
+      if ($("listenKeys").disabled || JSON.parse(localStorage.getItem("katana-type-v1")).keyVolume!==37 ||
+          preferences.keySound!=="honey" || preferences.volume!==originalVolume) throw Error("Typing preferences");
       $("tabs").querySelector('[data-panel="sword"]').click();
       for (const button of $("weaponList").children) {
         button.click();

@@ -267,7 +267,9 @@ function enter(char) {
   if (round.elapsed(now) >= round.duration) return refresh(now);
   if (!round.song) setValue("notice","");
   if (char === "Backspace") {
-    if (round.backspace(now)==="return") {
+    const erased=round.backspace(now);
+    if (erased) TypingSound.tap(char);
+    if (erased==="return") {
       const items=words.querySelectorAll(".word");
       const at=current ? Array.prototype.indexOf.call(items,current) : items.length;
       if (current) {
@@ -291,7 +293,9 @@ function enter(char) {
   const ready = round.start === null;
   if (round.song && char !== " " && (round.song.lower ? char.toLowerCase() : char) === round.target[round.entry.length])
     Visuals.key(entryView.glyphs[round.entry.length]);
+  const before=round.entry;
   const result = round.type(char, now, !round.ranked && preferences.auto);
+  if (result || before!==round.entry) TypingSound.tap(char);
   if (ready && round.start !== null) {
     $("remaining").hidden = !round.song;
     $("durations").hidden = !!round.song;
@@ -315,6 +319,8 @@ function advanceWord(result, silent = false) {
   alignRows();
   if (!silent) play(result);
   if (result==="cut") requestAnimationFrame(()=>{
+    if (!silent && !finished && !$("petCorner").hidden && !reducedMotion.matches && preferences.uiMotion!=="off")
+      $("petArt").animate([{transform:"translateY(0)"},{transform:"translateY(-5px) rotate(-2deg)"},{transform:"translateY(0)"}],{duration:280,easing:"ease-out"});
     if (!finished && completed.isConnected && completed.classList.contains("sliced")) strike(completed,preferences.particles);
   });
 }
@@ -360,6 +366,7 @@ function option(id, value) {
 }
 $("audio").onclick = () => {
   option("sounds", !preferences.sounds);
+  TypingSound.sync();
   $("audio").blur();
   focusTyping();
 };
@@ -461,4 +468,5 @@ window.addEventListener("resize", alignRows);
 document.fonts.ready.then(alignRows);
 reset();
 setupSettings();
+TypingSound.warm();
 if (preferences.sounds) prepareSound(false);
