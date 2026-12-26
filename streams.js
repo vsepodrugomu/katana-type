@@ -1,6 +1,6 @@
 "use strict";
 
-function openStream(link,ready,fail) {
+function openStream(link,ready,fail,identify=()=>{}) {
   const box=$("streamBox");
   let loaded=false;
   const audio=new StreamTrack(link.service,(action,value)=>send(action,value));
@@ -107,8 +107,8 @@ function openStream(link,ready,fail) {
     function pollPosition() {
       if (positionTimer) return;
       positionTimer=setInterval(()=>{
-        if (audio.waiting || performance.now()-audio.updated>125) post("getPosition");
-      },125);
+        if (audio.waiting || performance.now()-audio.updated>90) post("getPosition");
+      },75);
     }
     function loadWidget(href) {
       if (audio.disposed) return;
@@ -279,6 +279,10 @@ function openStream(link,ready,fail) {
       if (source!==id || audio.disposed) return;
       if (state.error) return error("Не удалось открыть встроенный плеер. Проверьте доступность трека.");
       if (state.message) return fail(state.message);
+      if (state.info) {
+        updateCover(audio,state.info.cover);
+        return identify(trackNames(state.info.title,state.info.artist));
+      }
       if (state.cover) updateCover(audio,state.cover);
       if (state.duration) loadedTrack(state.duration,state.title,state.artist);
       audio.report(state);

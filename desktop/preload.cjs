@@ -20,6 +20,7 @@ contextBridge.exposeInMainWorld("gameDisplay",{
 
 contextBridge.exposeInMainWorld("streamView", {
   chooseMP3: () => ipcRenderer.invoke("song:choose"),
+  metadata: href => ipcRenderer.invoke("stream:metadata",href),
   trackTag: href => ipcRenderer.invoke("stream:tag",href),
   youtube:true,
   resolveSoundCloud: url => ipcRenderer.invoke("stream:resolve",url),

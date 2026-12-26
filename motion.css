@@ -212,6 +212,15 @@ svg.weaponArt { width:100%; height:100%; display:block; stroke:none; pointer-eve
   position:fixed; bottom:2.5vh; right:3vw; width:min(19vw,25vh,245px);
   pointer-events:none; user-select:none;
 }
+#petBody { --rest-paws:none }
+#pawLeft,#pawRight { transform:translate(-20px,-11px) rotate(-25deg) }
+#petControls { display:grid; grid-template-columns:1fr 1fr; gap:26px }
+#petControls #pet { width:65%; max-width:none }
+@media (max-width:580px) { #petControls { grid-template-columns:1fr; gap:0 } }
+[data-pet=cat] #petArt { --paw:var(--cat-light,#ffefd7); --outline:#302746 }
+[data-pet=pug] #petArt { --paw:var(--pug-light,#ffdda5); --outline:#39282d }
+[data-pet=bunny] #petArt { --paw:var(--bunny-light,#fff8ed); --outline:#514343 }
+#petArt .keyGlow { stroke:none; fill:var(--accent); opacity:0 }
 #petArt { position:relative; width:100%; height:auto; display:block }
 #petColors { align-items:center }
 #petColors>div { grid-area:1/1; border:none }

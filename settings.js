@@ -27,10 +27,17 @@ const defaults = {
   songCursor:true, weapon:"katana", showWeapon:true, finishFX:"auto", uiFont:"Plex", uiMotion:"soft",
   errorStyle:"hint", letters:"ink", voice:"steel", volume:80, pitch:100, particles:true, sounds:true,
   catFur:"#b69bef", pugFur:"#ffd69b", bunnyFur:"#fff9ee",
-  pet:"off", keySound:"mechanical", keyVolume:30,
+  pet:"cat", showPet:false, keySound:"mechanical", keyVolume:30,
   auto:false, hints:true, length:"all", pack:"common",
   rhythm:reducedMotion.matches ? "off" : "sparks", rhythmLevel:65, weather:"off", density:45
 };
+
+function restorePetChoice(saved) {
+  // 1.25 used "off" in place of a separate visibility preference.
+  if (!saved || typeof saved.showPet==="boolean") return;
+  preferences.showPet=Object.values(pets).includes(saved.pet);
+  if (!preferences.showPet) preferences.pet=defaults.pet;
+}
 
 function luminance(hex) {
   const values = hex.slice(1).match(/../g).map(s => parseInt(s,16) / 255)
@@ -41,9 +48,10 @@ function luminance(hex) {
 // The same symbol is used for the theme preview and the in-game companion.
 // Clearing overrides restores the artist's original shading.
 function paintPets(pet) {
-  $("petCorner").hidden=$("petColors").hidden=pet==="off";
+  $("petCorner").hidden=!preferences.showPet || pet==="off";
+  $("petColors").hidden=pet==="off";
   if (pet!=="off") {
-    $("petArt").querySelector("use").setAttribute("href","#pet-"+pet);
+    $("petBody").setAttribute("href","#pet-"+pet);
     $("resetFur").disabled=preferences[pet+"Fur"]===defaults[pet+"Fur"];
   }
   const style=document.documentElement.style;
@@ -100,7 +108,7 @@ function applyAppearance() {
   for (const button of document.querySelectorAll("[data-theme]")) {
     const name=button.dataset.theme;
     const colors = decodeTheme(name);
-    button.setAttribute("aria-pressed", (pets[name] || "off")===pet && Object.keys(colors).every(k => colors[k] === p[k]));
+    button.setAttribute("aria-pressed", Object.keys(colors).every(k => colors[k] === p[k]));
   }
 }
 
@@ -229,7 +237,9 @@ function setupSettings() {
     b.style.color = colors.active;
     b.style.setProperty("--chip",colors.accent);
     b.onclick = () => {
-      Object.assign(preferences, colors, {pet:pets[name] || "off"});
+      Object.assign(preferences,colors);
+      if (pets[name]) preferences.pet=pets[name];
+      preferences.showPet=!!pets[name];
       syncSettings();
       save();
     };
@@ -241,6 +251,7 @@ function setupSettings() {
       if (el.type === "checkbox") preferences[id] = el.checked;
       else if (el.type === "range") preferences[id] = el.valueAsNumber;
       else preferences[id] = el.value;
+      if (id==="pet") preferences.showPet=true;
       if (id==="keyVolume") {
         el.nextElementSibling.textContent=preferences.keyVolume+"%";
         TypingSound.sync();
@@ -306,6 +317,7 @@ function setupProfiles() {
       load.style.borderLeftColor = profile.values.accent;
       load.onclick = () => {
         Object.assign(preferences, defaults, profile.values);
+        restorePetChoice(profile.values);
         syncSettings();
         save();
         $("profileStatus").textContent = "Выбран набор «" + profile.name + "».";

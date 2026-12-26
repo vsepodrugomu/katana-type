@@ -127,7 +127,11 @@ body:has(#playerDock .youtube) { padding-block:70px 12px }
 #trackLength,#position { font:13px Jet,monospace; color:#bfbfc4; flex:none }
 #trackLength { margin-left:auto }
 #trackLength:empty { display:none }
-.linkMode :is(#chooseTrack,#markTools,#tempoLabel) { display:none }
+.linkMode #chooseTrack,.linkMode:not(.localAudio) :is(#markTools,#tempoLabel) { display:none }
+#localLink { display:flex; gap:5px 12px; align-items:center; flex-wrap:wrap; margin:6px 0 10px; font-size:14px }
+#localLink span { color:var(--muted); font-size:13px }
+#localLink button:hover { color:white }
+#localLink #unpairMP3 { color:#bdbdc6 }
 #openTrack input { flex:1 }
 #linkPanel button,#importLyrics,#markLine,#listenTrack,#genius { color:#ff828b; white-space:nowrap }
 #markTools { margin-top:6px }

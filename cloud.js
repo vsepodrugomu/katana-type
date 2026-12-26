@@ -15,13 +15,41 @@
     return (data.nickname || data.name)+" · "+count+" "+roundLabel(count)+" · "+peak+" WPM";
   }
 
+  const nick=$("accountNick"),note=$("accountNickNote");
+  function accountPlayer() {
+    return status.email && status.player ? status.player : preferences.player;
+  }
+  nick.oninput=()=>{note.textContent="";};
+  $("accountNickForm").onsubmit=event=>{
+    event.preventDefault();
+    if (nick.disabled) return;
+    const player=accountPlayer();
+    const error=renamePlayer(player,nick.value);
+    note.dataset.error=String(!!error);
+    if (error) {
+      note.textContent=error;
+      nick.focus();
+      return;
+    }
+    nick.value=playerLabel(player);
+    note.textContent="Ник сохранён в игре. В общем рейтинге он обновится после успешного онлайн-раунда.";
+  };
+
   function draw() {
     const signed=!!status.email, paused=signed && !matching();
     const conflict=paused ? null : review;
     const locked=!!busy || playing();
     $("showCloud").textContent=conflict ? "Аккаунт •" : "Аккаунт";
     $("profile").classList.toggle("cloudAttention",!!conflict);
-    setValue("cloudIdentity",signed ? status.email+" · "+playerLabel(status.player) : "Локальный профиль · "+playerLabel(preferences.player));
+    const player=accountPlayer();
+    const label=playerLabel(player);
+    const identity=JSON.stringify([player,label]);
+    if (nick.dataset.identity!==identity) {
+      nick.dataset.identity=identity;
+      nick.value=label.toLowerCase()==="игрок" ? "" : label;
+      note.textContent="";
+    }
+    setValue("cloudIdentity",signed ? status.email : "Локальный профиль · "+label);
     setValue("cloudInfo",paused ? "Синхронизация приостановлена. Выберите игрока «"+playerLabel(status.player)+"», чтобы продолжить." :
       signed ? "Сверяем прогресс при запуске и после раунда. "+(status.last ? "Последняя синхронизация "+date(status.last)+"." : "") :
       status.configured ? "Войдите в браузере. Если на Диске ещё нет сохранения, игра создаст копию этого профиля." :
@@ -50,6 +78,7 @@
     setValue("cloudPush",confirm==="push" ? "Подтвердить запись" : "Сохранить с ПК на Диск");
     setValue("cloudPull",confirm==="pull" ? "Подтвердить загрузку" : "Загрузить с Диска");
     for (const b of $("cloudPanel").querySelectorAll("button")) b.disabled=locked && b.id!=="cloudCancel";
+    nick.disabled=$("saveAccountNick").disabled=!!(busy || paused || conflict || (signed && playing()));
   }
 
   async function send(action,payload) {
@@ -126,7 +155,7 @@
   $("cloudLogout").onclick=()=>run("logout");
   $("cloudPush").onclick=()=>choose("push");
   $("cloudPull").onclick=()=>choose("pull");
-  $("scores").addEventListener("close",()=>{confirm="";});
+  $("scores").addEventListener("close",()=>{confirm=""; delete nick.dataset.identity;});
   function changed(name) {
     if (matching() && name.toLowerCase()===status.player.toLowerCase()) void run("sync");
     else draw();

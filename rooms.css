@@ -1,0 +1,67 @@
+#multiplayer { width:auto; gap:8px; margin-right:12px; color:var(--paper) }
+#multiplayer svg,#multiplayer:hover,#room h2 svg,#room button:not(.primary):enabled:hover,#songRoom:hover { color:var(--red) }
+#room { width:min(560px,94vw); padding:26px; font-size:16px; max-height:94dvh }
+#room h2 { display:flex; align-items:center; gap:10px; font-size:23px; color:var(--paper); margin:0 0 20px }
+#room h2 svg { width:26px; height:26px }
+#room p { font-size:15px; margin:12px 0; color:#bdbdc6 }
+#room .roomPrivacy { color:var(--muted); font-size:13px; margin-bottom:0 }
+#modes { display:grid; grid-template-columns:1fr 1fr; gap:8px }
+#modes button { text-align:left; border:1px solid #38383e; background:#1b1b20; padding:13px 15px; line-height:1.55 }
+#modes small { display:block; font-size:14px; color:#bcbcc4 }
+#modes [aria-pressed=true] { border-color:var(--red); background:color-mix(in srgb,var(--red) 10%,#17171b) }
+#room .roomLine input,#room select { color:var(--paper); background:#212126; border:1px solid #3c3c42; font:inherit; padding:9px 10px; min-width:0 }
+#room input { flex:1 }
+.roomLine { display:flex; gap:12px; align-items:center }
+#room .roomLine button,#makeOffer,#songRoom { font-size:16px; padding:10px 16px; font-weight:600 }
+#room .roomLine button:not(.primary),#makeOffer,#songRoom { background:#27272c; color:var(--paper) }
+#room .primary { margin-left:auto; color:var(--on-accent) }
+#room button:disabled,#songRoom:disabled { opacity:.42; cursor:default }
+#room .joinLine,#roomActions { border-top:1px solid #333338; padding-top:18px; margin-top:18px }
+#room #roomStatus { color:var(--paper); overflow-wrap:anywhere }
+#roomSpec,#modeHint { overflow-wrap:anywhere }
+#roomCode { font:600 25px Jet,monospace; letter-spacing:.12em; color:var(--red); user-select:all }
+#inviteLine { justify-content:space-between; margin:12px 0 }
+#members { margin:16px 0 }
+#members .roomLine { padding:7px 0; border-top:1px solid #ffffff14 }
+#members span,.roomLine #matchPing { margin-left:auto; color:#babac2; font-size:14px }
+#members b { overflow:hidden; text-overflow:ellipsis }
+#manualJoin summary { cursor:pointer; color:#c2c2ca }
+#manualJoin .roomLine { margin-top:7px }
+#room #codeOption { justify-content:flex-start; gap:9px; color:#bdbdc6; font-size:14px; padding:14px 0 0 }
+#room #noCodes { flex:none; margin:0; width:17px; height:17px }
+body:is(.matchCount,.matchFinal) :is(.hud,#weaponBar,#timelineRow,#lyricCue,#raceBadge) { display:none!important }
+body.matchCount #matchLabel { font-size:24px }
+body.matchCount #matchBar { margin:0 }
+body.inMatch #again:disabled { opacity:.62; cursor:default }
+#matchBar { margin:10px auto 16px; font-size:15px }
+#matchLabel,.myScore b { color:var(--red) }
+#matchLabel { min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+#matchPing { white-space:nowrap }
+#matchScores:has(> :nth-child(5)) { grid-template-columns:repeat(3,minmax(0,1fr)) }
+#matchScores div { position:relative; overflow:hidden }
+#matchScores div::after { content:""; position:absolute; bottom:0; left:0; width:var(--progress,0%); height:2px; background:var(--muted) }
+#matchScores .myScore::after { background:var(--red) }
+#songRoom { margin-right:8px; white-space:nowrap }
+#exitMatch { color:var(--muted); padding-left:8px }
+#matchScores { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(30%,255px),1fr)); gap:6px; margin-top:7px }
+#matchScores div { background:color-mix(in srgb,var(--paper) 7%,transparent); padding:7px 11px; border-radius:8px; min-width:0 }
+#matchScores b { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600 }
+#matchScores span { color:var(--muted); font-size:14px; font-variant-numeric:tabular-nums }
+body.inMatch :is(nav button:not(#audio),footer,#transport,#pause,#liveRate,.resultLinks,#improvement,#recordCup) { display:none!important }
+body.inMatch #liveSeek { pointer-events:none }
+body.inMatch #matchBar { user-select:none }
+@media(max-width:980px) {
+  #multiplayer { margin:0; width:30px }
+  #multiplayer span { display:none }
+}
+@media(max-width:820px),(max-height:680px) {
+  body.inMatch { padding:64px 0 14px }
+  body.inMatch header { top:10px }
+  #matchScores { grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:4px }
+  #matchScores div { padding:4px 6px; font-size:14px }
+  #matchScores span { font-size:12px }
+  #room { padding:18px }
+  #room h2 { margin-bottom:12px }
+  #modes button { padding:8px }
+  #songRoom { padding:7px; font-size:14px }
+}

@@ -402,3 +402,18 @@ test("an exact long transcript keeps timestamps without a quadratic alignment ta
   assert.notEqual(times.starts,timed.starts);
   assert.equal(SongSearch.align(parse(raw,1200000,{}),{...timed,ends:timed.ends.map(()=>0)}),null);
 });
+
+test("short recognition errors retain vocal boundaries on both sides of a long pause",()=>{
+  const original=parse("свет высоко над городом ночью",12000,{});
+  const heard=parse("[00:01]свет\n[00:02]другое\n[00:02.30]\n[00:08]там\n[00:08.5]городом\n[00:09]ночью",12000,{});
+  const times=SongSearch.align(original,heard);
+  assert.deepEqual(times.starts,[1000,2000,8000,8500,9000]);
+  assert.equal(times.ends[1],2300);
+  assert.equal(original.words[1],"высоко");
+});
+
+test("long runs of repeated recognizer output reduce confidence",()=>{
+  const good="дом круг лето тень трава лес весна снег вода утро тепло ночь".split(" ");
+  assert.ok(SongSearch.voiceQuality(good,"ru")>.9);
+  assert.ok(SongSearch.voiceQuality([...good,...Array(30).fill("звук")],"ru")<.45);
+});

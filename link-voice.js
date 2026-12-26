@@ -17,10 +17,19 @@ const LinkVoice=(()=>{
         throw new Error("Во время анализа трек перемотан. Запустите сверку заново.");
       const origin=clock-position;
       if (this.origin===undefined || Math.abs(origin-this.origin)>.32) {
+        this.origins=[origin];
         this.origin=origin;
         this.written=Math.round(this.position*rate);
       }
-      else this.origin+=.1*(origin-this.origin);
+      else {
+        // Delayed player events do not mean the captured samples moved.
+        // Adjust for sustained clock drift but reject isolated jitter.
+        this.origins.push(origin);
+        if (this.origins.length>5) this.origins.shift();
+        const sorted=this.origins.slice().sort((a,b)=>a-b);
+        const delta=sorted[Math.floor((sorted.length-1)/2)]-this.origin;
+        if (Math.abs(delta)>.004) this.origin+=Math.max(-.005,Math.min(.005,delta*.2));
+      }
       this.clock=clock;
       this.position=position;
       for (const chunk of this.pending) this.write(chunk);

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; media-src blob: https:; frame-src https://w.soundcloud.com katana-player://youtube; img-src 'self' blob: https://i.ytimg.com https://*.sndcdn.com https://*.userapi.com https://*.vk.com https://*.vk.ru https://*.vkuser.net https://*.vk-cdn.net https://*.yandex.net https://*.yandex.ru https://*.yandex.com https://*.yastatic.net https://*.vkuserphoto.ru; connect-src 'self' https://katana-type-scores.taitzininja.workers.dev https://lrclib.net https://api.lyrics.ovh; object-src 'none'; base-uri 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; media-src blob: https:; frame-src https://w.soundcloud.com katana-player://youtube; img-src 'self' blob: https://i.ytimg.com https://*.sndcdn.com https://*.userapi.com https://*.vk.com https://*.vk.ru https://*.vkuser.net https://*.vk-cdn.net https://*.yandex.net https://*.yandex.ru https://*.yandex.com https://*.yastatic.net https://*.vkuserphoto.ru; connect-src 'self' wss://katana-type-rooms.taitzininja.workers.dev https://katana-type-scores.taitzininja.workers.dev https://lrclib.net https://api.lyrics.ovh; object-src 'none'; base-uri 'none'">
   <title>Katana Type — игра на скорость печати</title>
   <link rel="icon" href="assets/keyboard.svg">
   <link rel="stylesheet" href="style.css">
@@ -40,6 +40,10 @@
   <link rel="stylesheet" href="scores.css">
   <link rel="stylesheet" href="music.css">
   <link rel="stylesheet" href="motion.css">
+  <link rel="stylesheet" href="rooms.css">
+  <script defer src="match.js"></script>
+  <script defer src="peers.js"></script>
+  <script defer src="rooms.js"></script>
 </head>
 <body>
   <canvas id="atmosphere" aria-hidden="true"></canvas>
@@ -64,7 +68,7 @@
         <path d="M115 103h8l-4 4zM119 107q-4 7-10 3m10-3q4 7 10 3" fill="none" stroke-width="3"/>
         <path d="M78 104h9m62 0h9" stroke="#f38da9" stroke-width="7"/>
         <path d="M67 105l-20-4m20 11-17 3m121-10 20-4m-19 11 17 3" stroke="var(--cat-light,#e1cff9)" stroke-width="2.5"/>
-        <path d="M73 144c-2-17 29-20 32 0 2 11-30 11-32 0Zm56 0c1-18 29-18 32 0 1 11-33 11-32 0Z" fill="#ffefd7"/>
+        <path display="var(--rest-paws,inline)" d="M73 144c-2-17 29-20 32 0 2 11-30 11-32 0Zm56 0c1-18 29-18 32 0 1 11-33 11-32 0Z" fill="#ffefd7"/>
       </g>
     </symbol>
     <symbol id="pet-pug" viewBox="0 0 220 170">
@@ -88,8 +92,8 @@
         <path d="M99 111q-2 15 10 15t9-15" fill="#fa8a8b" stroke-width="3"/>
         <path d="M97 91q12-5 23 0c-1 13-21 13-23 0Z" fill="#231c25"/>
         <path d="M92 108q9 7 17-3 6 10 16 3m-16-3v-6" fill="none" stroke-width="3"/>
-        <path d="M47 145c0-18 32-21 34 0 0 10-35 10-34 0Zm89 0c0-20 33-19 34 0 0 10-35 10-34 0Z" fill="var(--pug-light,#ffdda5)"/>
-        <path d="M58 151v-5m10 5v-5m79 5v-5m10 5v-5" stroke="var(--pug-stripe,#ab7250)" stroke-width="2.5"/>
+        <path display="var(--rest-paws,inline)" d="M47 145c0-18 32-21 34 0 0 10-35 10-34 0Zm89 0c0-20 33-19 34 0 0 10-35 10-34 0Z" fill="var(--pug-light,#ffdda5)"/>
+        <path display="var(--rest-paws,inline)" d="M58 151v-5m10 5v-5m79 5v-5m10 5v-5" stroke="var(--pug-stripe,#ab7250)" stroke-width="2.5"/>
       </g>
     </symbol>
     <symbol id="pet-bunny" viewBox="0 0 220 170">
@@ -106,13 +110,16 @@
         <path stroke="var(--bunny-ink,#514343)" d="M82 92v4m50-4v4" stroke-width="8"/>
         <path d="M69 106h11m55 0h11" stroke="#ffa4a6" stroke-width="7"/>
         <path stroke="var(--bunny-ink,#514343)" d="M104 101h7l-4 3Zm3 3q-2 6-7 3m7-3q3 6 7 3" fill="none" stroke-width="3"/>
+        <g display="var(--rest-paws,inline)">
         <path d="M88 138c-12-18-35-3-29 9 4 8 31 7 29-9Zm41 0c10-18 34-3 29 9-5 8-31 7-29-9Z" fill="var(--bunny-light,#ffefdf)"/>
         <path d="M101 127c11-10 30-5 22 12l-15 17-9-20Z" fill="#ffa55e" stroke-width="3"/>
         <path d="M110 125q-10-17-2-13l6 7q13-16 8-3l-5 8" fill="#7dcc85" stroke-width="3"/>
         <path d="M87 121c17-1 24 21 7 19q-12-2-15-9m53-9c-15-5-24 18-10 18q10 1 17-9" fill="var(--bunny-light,#fff8ed)" stroke-width="3"/>
+        </g>
       </g>
     </symbol>
     <symbol id="loadIcon" viewBox="0 0 24 24"><path d="M12 16V3M7 8l5-5 5 5M3 15v5h18v-5"/></symbol>
+    <symbol id="versus" viewBox="0 0 24 24"><path d="m3 3 4 1 13 16m-5-1 5-5M21 3l-4 1-3 4m-5 6-5 6m5-1-5-5"/></symbol>
     <symbol id="note" viewBox="0 0 24 24"><path d="M9 17V5l12-2v12M9 9l12-2"/><ellipse cx="6" cy="17.5" rx="3" ry="2.5"/><ellipse cx="18" cy="15.5" rx="3" ry="2.5"/></symbol>
     <symbol id="person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4.25"/><path d="M4 21a8 7 0 0 1 16 0"/></symbol>
     <symbol id="flame" viewBox="0 0 24 24"><path d="M13 2c1 6-7 7-5 12q-3-1-3-4C-1 25 22 26 20 13c-.4-3-2-5-3-6q.4 3-2 4c1-5-1-8-2-9Z"/></symbol>
@@ -127,12 +134,57 @@
     <symbol id="down" viewBox="0 0 24 24"><path stroke-width="3" d="m3 7 9 10 9-10"/></symbol>
   </svg>
 
-  <div id="petCorner" hidden aria-hidden="true"><svg id="petArt" viewBox="0 0 220 170"><use/></svg></div>
+  <div id="petCorner" hidden aria-hidden="true">
+    <svg id="petArt" viewBox="0 0 220 212">
+      <defs>
+        <path id="petPaw" d="M-17 1Q-19-14 -6-17Q7-21 16-6Q22 12 1 12Q-15 12-17 1Z"/>
+        <g id="pawShape" stroke="var(--outline)" stroke-linejoin="round" stroke-linecap="round">
+          <use href="#petPaw" fill="var(--paw)" stroke-width="4"/>
+          <path d="M-6 10l-1-6m12 6V4" stroke-width="2.5" opacity=".7"/>
+        </g>
+        <g id="pawPads" fill="#ef8e9c">
+          <ellipse cx="-9" cy="-6" rx="3" ry="3.6"/><ellipse cy="-10" rx="3" ry="3.6"/>
+          <ellipse cx="9" cy="-6" rx="3" ry="3.6"/><ellipse cy="1" rx="7" ry="5.5"/>
+        </g>
+        <g id="caps" stroke-linecap="butt">
+          <path d="M49 147H177M43 158H183" stroke-width="7" stroke-dasharray="9 5"/>
+          <path d="M39 169h36m69 0h38" stroke-width="7" stroke-dasharray="10 4"/>
+        </g>
+      </defs>
+      <use id="petBody" width="220" height="170"/>
+      <g transform="translate(0 11)">
+      <ellipse cx="110" cy="188" rx="97" ry="9" fill="#100f1c" opacity=".35"/>
+      <g stroke="#211d30" stroke-width="3.5" stroke-linejoin="round">
+        <path d="M27 176v8q0 6 8 6h150q8 0 8-6v-8" fill="#544966"/>
+        <path d="M28 173l12-30q2-5 9-5h122q7 0 9 5l12 30q3 7-5 7H33q-8 0-5-7Z" fill="#887d9b"/>
+        <use href="#caps" stroke="#382f47" y="2"/>
+        <use href="#caps" stroke="#f8ecde"/>
+        <rect x="80" y="165" width="60" height="9" rx="3" fill="var(--accent)" stroke-width="2"/>
+        <path d="M41 158h13m112 0h13" stroke="var(--accent)" stroke-width="7"/>
+        <rect id="keyLeft" x="68" y="153" width="11" height="9" rx="2" class="keyGlow"/>
+        <rect id="keyRight" x="141" y="153" width="11" height="9" rx="2" class="keyGlow"/>
+        <rect id="keyErase" x="157" y="153" width="22" height="9" rx="2" class="keyGlow"/>
+        <rect id="keySpace" x="81" y="166" width="58" height="7" rx="2" class="keyGlow"/>
+      </g>
+      </g>
+      <g transform="translate(73 138)" stroke-linecap="round">
+        <path id="armLeft" d="M0 0L-20 -11" stroke="var(--outline)" stroke-width="29"/>
+        <path id="furLeft" d="M0 0L-20 -11" stroke="var(--paw)" stroke-width="22"/>
+        <g id="pawLeft"><use href="#pawShape"/><use id="padsLeft" href="#pawPads"/></g>
+      </g>
+      <g transform="translate(147 138) scale(-1 1)" stroke-linecap="round">
+        <path id="armRight" d="M0 0L-20 -11" stroke="var(--outline)" stroke-width="29"/>
+        <path id="furRight" d="M0 0L-20 -11" stroke="var(--paw)" stroke-width="22"/>
+        <g id="pawRight"><use href="#pawShape"/><use id="padsRight" href="#pawPads"/></g>
+      </g>
+    </svg>
+  </div>
   <header>
     <h1 aria-label="Katana Type">
       <svg viewBox="0 0 42 36" aria-hidden="true"><path d="M7 3h7l-4 18-9 9zm10 21L39 0 27 6 0 35l12-5 4-4 7 7h11L22 20z"/></svg>katana<span>type</span>
     </h1>
     <nav aria-label="Меню">
+      <button id="multiplayer" title="Мультиплеер" aria-label="Мультиплеер"><svg><use href="#versus"/></svg><span>Вместе</span></button>
       <button id="music" title="Печатать под песню" aria-label="Музыка"><svg><use href="#note"/></svg><span>Музыка</span></button>
       <button id="profile" title="Профиль игрока" aria-label="Профиль игрока"><svg><use href="#person"/></svg><span id="player"></span></button>
       <button id="records" title="Таблица лидеров" aria-label="Таблица лидеров"><svg><use href="#cup"/></svg></button>
@@ -176,6 +228,10 @@
         <div title="Скорость в словах в минуту"><svg><use href="#bolt"/></svg><span id="speed">0</span> WPM</div>
         <div title="Точность"><svg><use href="#target"/></svg><span id="accuracy">100%</span></div>
       </div>
+    </section>
+    <section id="matchBar" hidden>
+      <div class="roomLine"><strong id="matchLabel"></strong><span id="matchPing"></span><button id="exitMatch">Выйти</button></div>
+      <div id="matchScores"></div>
     </section>
     <div id="raceBadge" hidden></div>
     <div class="katana timerStrip" id="weaponBar">
@@ -232,6 +288,49 @@
     </footer>
   </main>
 
+  <dialog id="room" aria-labelledby="roomHeading">
+    <button class="close" id="closeRoom" aria-label="Выйти">×</button>
+    <h2 id="roomHeading"><svg><use href="#versus"/></svg>Игра с друзьями</h2>
+    <div id="roomHome">
+      <div id="modes">
+        <button data-mode="duel"><b>Дуэль</b><small>1 на 1 · на время</small></button>
+        <button data-mode="race"><b>Гонка</b><small>50 слов · до 6 игроков</small></button>
+        <button data-mode="party"><b>Комната друзей</b><small>На время · до 6 игроков</small></button>
+        <button data-mode="track"><b>Общий трек</b><small>MP3 · до 6 игроков</small></button>
+      </div>
+      <p id="modeHint"></p>
+      <div class="roomLine" id="roomRules">
+        <select id="roomLang" aria-label="Язык"><option value="ru">Русский</option><option value="en">English</option></select>
+        <select id="roomSeconds" aria-label="Время"><option value="15">15 секунд</option><option value="30">30 секунд</option><option value="60">60 секунд</option></select>
+        <button id="pickSong">Выбрать MP3</button>
+        <button class="primary" id="createRoom">Создать</button>
+      </div>
+      <label id="codeOption"><input id="noCodes" type="checkbox"> Приглашать вручную без сервиса кодов</label>
+      <div class="roomLine joinLine">
+        <input id="joinCode" placeholder="Код или приглашение" maxlength="21000" autocomplete="off" aria-label="Код или приглашение">
+        <button id="joinRoom">Войти</button>
+      </div>
+    </div>
+    <div id="roomLobby" hidden>
+      <div id="roomSpec"></div>
+      <div class="roomLine" id="inviteLine"><strong id="roomCode"></strong><button id="copyCode">Скопировать код</button></div>
+      <div id="members"></div>
+      <details id="manualJoin">
+        <summary>Пригласить без сервиса кодов</summary>
+        <p>Для каждого друга создай отдельное приглашение. Друг вставит его в поле входа и пришлёт ответ.</p>
+        <button id="makeOffer">Создать приглашение</button>
+        <div class="roomLine"><input id="ticket" readonly aria-label="Приглашение или ответ"><button id="copyTicket">Копировать</button></div>
+        <div class="roomLine" id="replyLine"><input id="reply" maxlength="21000" placeholder="Ответ друга"><button id="applyReply">Связать</button></div>
+      </details>
+      <div class="roomLine" id="roomActions">
+        <button id="leaveRoom">Выйти</button>
+        <button class="primary" id="roomAction"></button>
+      </div>
+    </div>
+    <p id="roomStatus" role="status"></p>
+    <p class="roomPrivacy">Прямое соединение P2P раскрывает участникам сетевые адреса. Делись кодом только с друзьями.</p>
+  </dialog>
+
   <dialog id="newRelease" aria-labelledby="releaseTitle">
     <div id="releaseVersion"></div>
     <h2 id="releaseTitle">Что нового</h2>
@@ -266,6 +365,12 @@
         <section id="linkPanel" hidden>
           <form id="openTrack"><input type="text" inputmode="url" required id="trackURL" placeholder="Вставьте ссылку" aria-label="Ссылка на трек" maxlength="2048" autocomplete="off"><button>Открыть</button></form>
           <p id="linkHelp" role="status">YouTube, SoundCloud, Яндекс Музыка, VK или прямая ссылка на MP3.</p>
+          <div id="localLink" hidden>
+            <button type="button" id="pairMP3">Привязать свой MP3</button>
+            <button type="button" id="unpairMP3" hidden>Отвязать</button>
+            <input id="pairInput" type="file" accept=".mp3,audio/mpeg" hidden>
+            <span>Для этой ссылки до закрытия игры</span>
+          </div>
           <p id="scanHint" hidden>Если меток нет, анализ занимает до полной длины трека.</p>
           <div id="streamBox" hidden></div>
         </section>
@@ -334,6 +439,7 @@
         <p id="lyricStatus" role="status"></p>
         <progress id="voiceProgress" aria-label="Распознавание вокала" max="100" hidden></progress>
       </div>
+      <button id="songRoom" disabled>В комнату</button>
       <button class="primary" id="startSong" disabled>Играть</button>
     </div>
   </dialog>
@@ -377,7 +483,10 @@
       <section id="colors">
         <div id="petThemes" aria-label="Темы с питомцами" role="group"></div>
         <div class="themes" id="themes"></div>
-        <label>Питомец<select id="pet"><option value="off">Без питомца</option><option value="cat">Котик</option><option value="pug">Мопс</option><option value="bunny">Зайчик</option></select></label>
+        <div id="petControls">
+          <label>Показывать питомца<input type="checkbox" id="showPet"></label>
+          <label>Питомец<select id="pet"><option value="cat">Котик</option><option value="pug">Мопс</option><option value="bunny">Зайчик</option></select></label>
+        </div>
         <div id="petColors" class="colorGrid" hidden>
           <button type="button" id="resetFur">Вернуть исходный цвет</button>
         </div>
@@ -516,6 +625,14 @@
       <button id="showCloud" aria-controls="cloudPanel" hidden>Аккаунт</button>
     </div>
     <section id="cloudPanel" hidden>
+      <form id="accountNickForm">
+        <label for="accountNick">Игровой ник</label>
+        <input id="accountNick" maxlength="16" required autocomplete="off" spellcheck="false"
+          placeholder="Придумайте ник" aria-describedby="accountNickHint accountNickNote">
+        <button id="saveAccountNick">Сохранить ник</button>
+      </form>
+      <p id="accountNickHint">Ник виден в игре и таблице лидеров. От 1 до 16 символов.</p>
+      <p id="accountNickNote" role="status"></p>
       <div class="cloudCard">
         <div class="cloudHeading">
           <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

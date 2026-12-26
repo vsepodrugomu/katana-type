@@ -9,6 +9,7 @@ const preferences = {
 try {
   const saved=JSON.parse(localStorage.getItem("katana-type-v1"));
   Object.assign(preferences,saved);
+  restorePetChoice(saved);
   if (!saved?.frequentAvailable && (saved?.pack==="mixed" || (!saved?.mixedAvailable && saved?.pack==="full"))) preferences.pack="common";
   if (saved && !("songCursor" in saved) && saved.typeface==="Dot") preferences.typeface=defaults.typeface;
 } catch { /* Local storage may be disabled for file URLs. */ }
@@ -29,20 +30,28 @@ function syncControls() {
   $("audio").setAttribute("aria-pressed", preferences.sounds);
   $("audio").title = preferences.sounds ? "Выключить звуковые эффекты" : "Включить звуковые эффекты";
   $("audio").querySelector("use").setAttribute("href", preferences.sounds ? "#sound" : "#mute");
-  $("cutHint").hidden = (!round?.ranked && preferences.auto) || finished;
+  $("cutHint").hidden = (!round?.ranked && !round?.match && preferences.auto) || finished;
   for (const b of $("durations").children) b.setAttribute("aria-pressed", Number(b.textContent) === (round?.ranked ? round.duration/1000 : preferences.seconds));
   for (const b of $("languages").children) {
-    b.setAttribute("aria-pressed", b.lang === (round?.ranked ? round.lang : preferences.lang));
-    if (b.lang === (round?.ranked ? round.lang : preferences.lang)) $("language").querySelector("span").textContent = b.textContent;
+    b.setAttribute("aria-pressed", b.lang === (round?.ranked || round?.match ? round.lang : preferences.lang));
+    if (b.lang === (round?.ranked || round?.match ? round.lang : preferences.lang)) $("language").querySelector("span").textContent = b.textContent;
   }
 }
 
-function reset(intro = false, song = null, race = null) {
+function reset(intro = false, song = null, race = null, match = null) {
   cancelAnimationFrame(timer);
   if (round?.song) stopTrack(round.song.audio, song);
   document.querySelectorAll(".strike").forEach(fx => fx.remove());
-  round = song ? new Lyrics.SongRound(song) : race ? new Round(race.lang,race.seconds,false,"all","common") :
+  const contest=match || race;
+  round = song ? new Lyrics.SongRound(song) : contest ? new Round(contest.lang,contest.seconds,false,"all","common") :
     new Round(preferences.lang, preferences.seconds, intro, preferences.length, preferences.pack, preferences.numbers);
+  if (match) {
+    if (!song) {
+      round.words=CommonWords.deal(CommonWords.lists[match.lang],match.seed,match.mode==="race"?50:2000);
+      round.start=match.start;
+    }
+    round.match=match;
+  }
   if (race) {
     round.ranked=race;
     round.words=CommonWords.deal(CommonWords.lists[race.lang],race.seed);
@@ -51,7 +60,7 @@ function reset(intro = false, song = null, race = null) {
   $("raceBadge").hidden=!race;
   $("raceResult").hidden=true;
   setValue("again",race ? "К тренировке" : "Ещё раз");
-  $("numbers").hidden=!!race;
+  $("numbers").hidden=!!race || !!match;
   $("restart").querySelector("kbd").nextSibling.textContent=race ? " к тренировке" : " заново";
   document.body.classList.toggle("inSong", !!song);
   $("transport").hidden = $("nowPlaying").hidden = !song;
@@ -61,13 +70,13 @@ function reset(intro = false, song = null, race = null) {
   pausedAt = null;
   input.value = "";
   $("arena").hidden = false;
-  Arsenal.prepare(race?.seconds || preferences.seconds);
+  Arsenal.prepare(match?.seconds || race?.seconds || preferences.seconds);
   $("results").hidden = true;
   $("notice").textContent = "";
-  $("remaining").hidden = true;
-  $("durations").hidden = false;
-  $("durations").inert = !!race;
-  $("numbers").disabled = $("language").disabled = !!race;
+  $("remaining").hidden = !match;
+  $("durations").hidden = !!match;
+  $("durations").inert = !!race || !!match;
+  $("numbers").disabled = $("language").disabled = !!race || !!match;
   syncControls();
   words.classList.toggle("phrases",!!round.numbers);
   words.lang = song ? "und" : round.lang;
@@ -76,7 +85,8 @@ function reset(intro = false, song = null, race = null) {
   current = words.querySelector(".word");
   if (song) startTrack(song);
   paintEntry();
-  refresh();
+  if (match && !song) tick();
+  else refresh();
   focusTyping();
 }
 
@@ -212,7 +222,7 @@ function refresh(now = performance.now()) {
   const {left, wpm, accuracy} = round.stats(now);
   setValue("speed", wpm);
   setValue("accuracy", accuracy + "%");
-  setValue("remaining", Math.ceil(left / 1000) + " с");
+  setValue("remaining", round.match?.mode==="race" ? round.cuts+"/50" : Math.ceil(left / 1000) + " с");
   if (!round.song) Arsenal.update(left,round.duration);
   if (!left) finish(wpm, accuracy);
 }
@@ -235,11 +245,12 @@ function finish(wpm, accuracy) {
   $("results").hidden = false;
   $("remaining").hidden = true;
   $("durations").hidden = false;
-  $("durations").inert = false;
-  $("numbers").disabled = $("language").disabled = false;
+  $("durations").inert = !!round.match;
+  $("numbers").disabled = $("language").disabled = !!round.match;
   $("cutHint").hidden = true;
   if (round.song) stopTrack(round.song.audio);
-  saveResult(wpm,accuracy);
+  if (round.match) Rooms.finish(wpm,accuracy);
+  else saveResult(wpm,accuracy);
   if(round.ranked) {
     setValue("roundRank","Общая таблица");
     Online.finish(round);
@@ -256,11 +267,56 @@ function finish(wpm, accuracy) {
   }
 }
 
+// The opposite paw can finish lifting while this one strikes.
+const petTyping=(()=>{
+  let next="Left";
+  const animations=new Map();
+  function animate(id,frames,duration) {
+    animations.get(id)?.cancel();
+    animations.set(id,$(id).animate(frames,{duration,easing:"linear"}));
+  }
+  const moving=()=>!$("petCorner").hidden && !reducedMotion.matches && preferences.uiMotion!=="off";
+  function tap(key) {
+    TypingSound.tap(key);
+    if (!moving()) return;
+    const space=key===" ", erase=key==="Backspace";
+    const side=erase ? "Right" : next;
+    next=side==="Left" ? "Right" : "Left";
+    const speed=preferences.uiMotion==="quick" ? 136 : 192;
+    // Positions are relative to the shoulder. The right side mirrors the left.
+    const x=space ? 22 : erase ? -17 : 1, y=space ? 34 : 24;
+    const poses=[
+      [0,-20,-11,-25,1,1],
+      [.16,x,y,6,1.18,.74],
+      [.40,x,y,4,1.11,.82],
+      [.78,-22,-16,-31,.97,1.04],
+      [1,-20,-11,-25,1,1]
+    ];
+    animate("paw"+side,poses.map(([offset,x,y,angle,w,h])=>({
+      offset,transform:"translate("+x+"px,"+y+"px) rotate("+angle+"deg) scale("+w+","+h+")"
+    })),speed);
+    const reach=poses.map(([offset,x,y])=>({offset,d:"path('M0 0 L"+x+" "+y+"')"}));
+    animate("arm"+side,reach,speed);
+    animate("fur"+side,reach,speed);
+    animate("pads"+side,[{opacity:1},{opacity:0,offset:.12},{opacity:0,offset:.48},{opacity:1,offset:.76},{opacity:1}],speed);
+    animate(space ? "keySpace" : erase ? "keyErase" : "key"+side,[
+      {opacity:0},{opacity:1,offset:.16},{opacity:1,offset:.42},{opacity:0}
+    ],speed);
+    animate("petBody",[{transform:"none"},{transform:"translateY(3px)",offset:.2},{transform:"none"}],speed);
+  }
+  function celebrate() {
+    if (moving()) animate("petBody",[
+      {transform:"none"},{transform:"translateY(3px)",offset:.15},{transform:"translateY(-5px)"},{transform:"none"}
+    ],220);
+  }
+  return {tap,celebrate};
+})();
+
 function enter(char) {
   if (finished || pausedAt !== null) return;
   const now = performance.now();
   if (round.song) {
-    if (round.song.audio.paused || (round.song.audio.service==="YouTube" && round.song.audio.waiting)) return;
+    if (round.song.audio.paused || round.song.audio.waiting || round.song.audio.seeking) return;
     if (round.loop?.b && round.elapsed()>=round.loop.b) updateTrack();
     if (char!=="Backspace" && (!round.target || round.elapsed() < round.opens)) return;
   }
@@ -268,7 +324,8 @@ function enter(char) {
   if (!round.song) setValue("notice","");
   if (char === "Backspace") {
     const erased=round.backspace(now);
-    if (erased) TypingSound.tap(char);
+    if (erased) petTyping.tap(char);
+    if (round.match && erased==="return") Rooms.scheduleProgress();
     if (erased==="return") {
       const items=words.querySelectorAll(".word");
       const at=current ? Array.prototype.indexOf.call(items,current) : items.length;
@@ -294,14 +351,25 @@ function enter(char) {
   if (round.song && char !== " " && (round.song.lower ? char.toLowerCase() : char) === round.target[round.entry.length])
     Visuals.key(entryView.glyphs[round.entry.length]);
   const before=round.entry;
-  const result = round.type(char, now, !round.ranked && preferences.auto);
-  if (result || before!==round.entry) TypingSound.tap(char);
+  const race=round.match?.mode==="race";
+  if (race && char===" " && !round.exact) {
+    if (round.entry) setValue("notice","Исправь слово, чтобы продолжить гонку");
+    return;
+  }
+  const result = round.type(char, now, race ? round.index===49 : !round.ranked && !round.match && preferences.auto);
+  if (result || before!==round.entry) petTyping.tap(char);
+  if (round.match && (result || before!==round.entry)) Rooms.scheduleProgress();
   if (ready && round.start !== null) {
     $("remaining").hidden = !round.song;
     $("durations").hidden = !!round.song;
     $("durations").inert = true;
     $("numbers").disabled = $("language").disabled = true;
     tick();
+  }
+  if (race && round.cuts===50) {
+    const stats=round.stats(now);
+    round.finishTime=now;
+    return finish(stats.wpm,stats.accuracy);
   }
   if (result) advanceWord(result);
   else paintEntry();
@@ -319,8 +387,7 @@ function advanceWord(result, silent = false) {
   alignRows();
   if (!silent) play(result);
   if (result==="cut") requestAnimationFrame(()=>{
-    if (!silent && !finished && !$("petCorner").hidden && !reducedMotion.matches && preferences.uiMotion!=="off")
-      $("petArt").animate([{transform:"translateY(0)"},{transform:"translateY(-5px) rotate(-2deg)"},{transform:"translateY(0)"}],{duration:280,easing:"ease-out"});
+    if (!silent && !finished) petTyping.celebrate();
     if (!finished && completed.isConnected && completed.classList.contains("sliced")) strike(completed,preferences.particles);
   });
 }
@@ -331,6 +398,7 @@ function setLanguages(open) {
 }
 
 function restart() {
+  if (round.match) return Rooms.again();
   reset(false, round.song);
   input.focus({preventScroll:true});
 }
@@ -390,6 +458,7 @@ for (const dialog of document.querySelectorAll("dialog")) {
       e.clientY < rect.top || e.clientY > rect.bottom)) dialog.close();
   };
   dialog.onclose = () => {
+    if (dialog.id==="room" && Rooms.closed()) return;
     document.activeElement.blur();
     if (round.start !== null && !round.song) round.start += performance.now() - pausedAt;
     pausedAt = null;
@@ -413,6 +482,13 @@ document.addEventListener("keydown", e => {
   if ((e.target===$("liveVolume") || e.target===$("liveSeek")) && /^(Arrow|Home|End|Page)/.test(e.key)) return;
   if (!$("languages").hidden) {
     if (e.key === "Escape") setLanguages(false);
+    return;
+  }
+  if (round.match && (e.key==="Escape" || ["Tab","ArrowLeft","ArrowRight","Enter"].includes(e.key) && !e.target.closest("button"))) {
+    if (e.key==="Tab") return;
+    e.preventDefault();
+    if (e.key==="Escape") Rooms.exit();
+    if (finished && e.key==="Enter" && !e.repeat) Rooms.again();
     return;
   }
   if (round.song && e.key === "Escape") {

@@ -28,7 +28,7 @@
   function announce(version,notes,size) {
     if (action!=="download" && action!=="releases") return;
     // Let an active round or another dialog finish first.
-    if (document.querySelector("dialog[open]") || (!finished && round.start!==null)) {
+    if (round?.match || document.querySelector("dialog[open]") || (!finished && round.start!==null)) {
       pending=setTimeout(()=>announce(version,notes,size),800);
       return;
     }

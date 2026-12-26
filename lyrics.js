@@ -142,6 +142,7 @@ const Lyrics = (() => {
     get opens() { return this.song.starts[this.index] - this.offset - 650; }
 
     played() {
+      if (this.match) return this.elapsed(); // drift correction must not change multiplayer scores
       return this.spent+Math.max(0,this.elapsed()-this.from)/this.song.audio.playbackRate;
     }
     setRate(rate) {

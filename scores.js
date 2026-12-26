@@ -241,7 +241,11 @@ function scoreTab(profile) {
   $("showProfile").setAttribute("aria-pressed",profile===true);
   $("showBoard").setAttribute("aria-pressed",profile===false);
   $("showCloud").setAttribute("aria-pressed",profile===null);
-  if (profile===null) window.playerCloud?.draw();
+  $("changeNick").hidden=profile===null;
+  if (profile===null) {
+    editPlayer(false);
+    window.playerCloud?.draw();
+  }
   $("scores").scrollTop=0;
   if (profile) showLatestDay();
 }
@@ -280,30 +284,37 @@ $("profile").onclick=()=>openScores(true);
 $("roundStats").onclick=()=>openScores(true,round.player);
 $("records").onclick=()=>openScores(false);
 $("roundRank").onclick=()=>openScores(false,round.player);
+const invalidName="Начните с буквы или цифры. Допустимы русские и английские буквы, цифры, пробел, дефис и _. До 16 символов.";
+
+// Keep the local ID unchanged so the Drive binding, race key and history stay together.
+function renamePlayer(player,raw) {
+  const name=Leaderboard.nameOf(raw);
+  if (!name) return invalidName;
+  if (name.toLowerCase()==="игрок") return "«Игрок» — гостевое имя. Выберите другой ник.";
+  const existing=PlayerStats.findPlayer(preferences,name);
+  if (existing && existing.toLowerCase()!==player.toLowerCase())
+    return "Этот ник уже занят другим игроком на этом устройстве.";
+  (preferences.nicknames ??= {})[PlayerStats.keyOf(player)]=name;
+  updatePlayerLabel();
+  save();
+  renderProfile();
+  updateBoard();
+  window.playerCloud?.changed(player);
+  return "";
+}
+
 $("playerForm").onsubmit = event => {
   event.preventDefault();
-  let name = Leaderboard.nameOf($("nickname").value);
-  if (!name) {
-    $("playerNote").textContent = "От 1 до 16 символов. Начните с буквы или цифры. Допустимы пробел, дефис и _.";
-    return;
-  }
-  const existing=PlayerStats.findPlayer(preferences,name);
+  const raw=$("nickname").value;
   if ($("changeNick").getAttribute("aria-expanded")==="true") {
-    if (existing && existing.toLowerCase()!==scores.player.toLowerCase()) {
-      setValue("playerNote","Этот ник уже занят другим игроком на этом устройстве.");
-      return;
-    }
-    (preferences.nicknames ??= {})[PlayerStats.keyOf(scores.player)]=name;
-    editPlayer(false);
-    updatePlayerLabel();
-    save();
-    renderProfile();
-    updateBoard();
-    window.playerCloud?.changed(scores.player);
-    setValue("playerNote","Ник сохранён");
+    const error=renamePlayer(scores.player,raw);
+    if (!error) editPlayer(false);
+    setValue("playerNote",error || "Ник сохранён");
     return;
   }
-  name=existing || name;
+  const label=Leaderboard.nameOf(raw);
+  if (!label) return setValue("playerNote",invalidName);
+  const name=PlayerStats.findPlayer(preferences,label) || label;
   preferences.player = scores.player = name;
   if (round.start === null) round.player = name;
   updatePlayerLabel();

@@ -105,6 +105,8 @@ async function start() {
     if (["i.ytimg.com","test.userapi.com","i1.sndcdn.com"].includes(url.hostname))
       return new Response(fs.readFileSync(path.join(__dirname,"..","assets","keyboard.png")),
         {headers:{"Content-Type":"image/png"}});
+    if (url.pathname==="/oembed" && ["www.youtube.com","soundcloud.com"].includes(url.hostname))
+      return Response.json({title:"Band - Example (Official Audio)",author_name:"Uploader"});
     if (url.hostname==="www.youtube.com" && url.pathname==="/iframe_api")
       return new Response(`window.YT={Player:class {
         constructor(id,cfg){this.state=5; this.pos=0; setTimeout(()=>cfg.events.onReady(),0)}
@@ -165,9 +167,13 @@ async function start() {
         picker.value="#3485ac";
         picker.dispatchEvent(new Event("input"));
         if ($("petColors").hidden || picker.parentElement.hidden ||
-            $("petArt").querySelector("use").getAttribute("href")!=="#pet-"+pet ||
+            $("petBody").getAttribute("href")!=="#pet-"+pet ||
             document.documentElement.style.getPropertyValue("--"+pet+"-coat")!=="#3485ac")
           throw Error("Companion color");
+        $("showPet").click();
+        if (!$("petCorner").hidden || preferences.pet!==pet || preferences[pet+"Fur"]!=="#3485ac")
+          throw Error("Hide pet and preserve color");
+        $("showPet").click();
         $("resetFur").click();
         if (preferences[pet+"Fur"]!==defaults[pet+"Fur"]) throw Error("Companion color reset");
         if ($("petCorner").hidden || button.getAttribute("aria-pressed")!=="true" ||
@@ -205,7 +211,11 @@ async function start() {
       if ($("timeLabel").textContent !== "00:15" || document.querySelector("#weaponBar .weaponTime").style.transform !== "scaleX(0.5)")
         throw Error("Weapon timer failed");
       const key=key=>input.dispatchEvent(new KeyboardEvent("keydown",{key,bubbles:true,cancelable:true}));
+      preferences.pet="cat";
+      preferences.showPet=true;
+      applyAppearance();
       key("к");
+      if (!reducedMotion.matches && !$("pawLeft").getAnimations().length) throw Error("Left paw");
       const glyph=current.querySelector(".glyph");
       // Chromium can serialize animated colors in OKLab. Compare the rendered RGB.
       const probe=document.createElement("canvas").getContext("2d");
@@ -216,6 +226,7 @@ async function start() {
           !glyph.nextElementSibling.matches(".caret")) throw Error("Immediate keyboard feedback");
       const nodes=Array.from(current.childNodes);
       key("ф");
+      if (!reducedMotion.matches && !$("pawRight").getAnimations().length) throw Error("Right paw");
       const bad=current.querySelector(".bad");
       if (!bad || bad.textContent!=="ф") throw Error("Mistake feedback");
       for (const mode of ["underline","red","hint"]) {
@@ -228,8 +239,12 @@ async function start() {
             round.entry!=="кф" || round.misses!==1) throw Error("Error style "+mode);
       }
       key("Backspace");
+      if (!reducedMotion.matches && !$("keyErase").getAnimations().length) throw Error("Erase key");
       if (current.querySelector(".bad") || nodes.some((node,i)=>current.childNodes[i]!==node)) throw Error("Edit glyph");
       for (const c of "ата в") key(c);
+      if (!reducedMotion.matches && !$("keySpace").getAnimations().length) throw Error("Space key");
+      preferences.showPet=false;
+      applyAppearance();
       if (!blade) await new Promise(resolve=>setTimeout(resolve,500));
       enter("Backspace");
       enter("Backspace");
@@ -246,6 +261,15 @@ async function start() {
       $("showCloud").click();
       if ($("cloudPanel").hidden || !$("boardPanel").hidden || !$("profilePanel").hidden ||
           (await window.cloudAccount.action("status")).status?.configured!==false) throw Error("Account tab");
+      $("accountNick").value="!bad";
+      $("accountNickForm").requestSubmit();
+      if ($("accountNickNote").dataset.error!=="true" || $("player").textContent!=="Игрок")
+        throw Error("Invalid account nickname");
+      $("accountNick").value="Заяц_9";
+      $("accountNickForm").requestSubmit();
+      if ($("player").textContent!=="Заяц_9" || preferences.player!=="Игрок" ||
+          CloudData.snapshot(preferences,preferences.player).nickname!=="Заяц_9" ||
+          $("ranking").rows[0].cells[1].textContent!=="Заяц_9") throw Error("Account nickname");
       $("showProfile").click();
       if ($("profilePanel").hidden || $("recordCup").hasAttribute("hidden") ||
           $("dayCount").textContent!=="1" || $("averageWpm").textContent!=="2" ||
@@ -325,6 +349,30 @@ async function start() {
         if (!(await window.vocal.directMP3("https://example.org/song.mp3"))?.length ||
             await window.vocal.directMP3("file:///song.mp3")) throw new Error("Direct MP3");
         $("urlMode").click();
+        const description=await window.streamView.metadata("https://youtu.be/KatanaTest1");
+        if (description?.title!=="Example" || description.artist!=="Band") throw Error("Link metadata");
+        $("vocalLanguage").value="off";
+        $("trackURL").value="https://example.org/song.mp3";
+        await loadLink();
+        await waitFor(()=>draft?.ready);
+        if (!draft.file || draft.audio.external || $("markTools").hidden ||
+            !draft.audio.src.startsWith("blob:")) throw Error("Native link player");
+        loadText(plain,"");
+        if ($("songRoom").disabled || $("startSong").disabled) throw Error("Native link room");
+        $("trackURL").value="https://open.spotify.com/track/1AbCdEfGhIjKlMnOpQrStU";
+        await loadLink();
+        $("pairMP3").click();
+        await waitFor(()=>draft?.ready);
+        if (!draft.file || $("unpairMP3").hidden || draft.audio.external) throw Error("Local audio binding");
+        $("trackURL").value="";
+        $("trackURL").dispatchEvent(new Event("input"));
+        $("trackURL").value=paired.href;
+        await loadLink();
+        await waitFor(()=>draft?.ready);
+        if (draft.file!==paired.file) throw Error("Local binding reuse");
+        $("unpairMP3").click();
+        if (draft || paired || !$("unpairMP3").hidden) throw Error("Binding removal");
+        $("vocalLanguage").value="auto";
         $("trackURL").value="https://vk.com/audio-1_2";
         loadLink();
         await waitFor(()=>draft?.ready);

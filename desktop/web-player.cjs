@@ -2,7 +2,7 @@
 
 // Sandboxed, isolated world. Only observe the site's ordinary HTML media controls.
 const {ipcRenderer}=require("electron");
-let media=null,last="",volume;
+let media=null,last="",volume,lastInfo="";
 const send=state=>ipcRenderer.send("web:state",state);
 
 function useMedia(element) {
@@ -16,7 +16,6 @@ function sample() {
       Number.isFinite(m.duration) && m.duration>0 && !m.muted);
     useMedia(choices.find(m=>!m.paused) || choices.find(m=>m.tagName==="AUDIO") || choices[0]);
   }
-  if (!media || !Number.isFinite(media.duration) || media.duration<=0) return;
   const meta=navigator.mediaSession?.metadata;
   const tag=name=>document.querySelector('meta[property="'+name+'"]')?.content;
   let cover="";
@@ -28,10 +27,20 @@ function sample() {
       if (url.protocol==="https:") { cover=url.href; break; }
     } catch { /* Skip malformed metadata. */ }
   }
-  const state={
+  const info={
     title:(meta?.title || tag("og:title") || document.title || "").slice(0,200),
     artist:(meta?.artist || tag("music:musician") || "").slice(0,150),
-    cover,
+    cover
+  };
+  if (!media || !Number.isFinite(media.duration) || media.duration<=0) {
+    const key=JSON.stringify(info);
+    if (key!==lastInfo && (meta?.title || tag("og:title"))) {
+      lastInfo=key;
+      send({info});
+    }
+    return;
+  }
+  const state={...info,
     duration:media.duration,position:media.currentTime,paused:media.paused,ended:media.ended,
     waiting:!media.paused && (media.seeking || media.readyState<3)
   };

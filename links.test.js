@@ -207,3 +207,61 @@ test("color ripples use compact frequency levels on the original timeline",async
   assert.ok(bands[26]>bands[24]);
   assert.equal((await VoiceFilter.prepare(left,null,false)).bands,null);
 });
+
+test("public link identification needs no playback or HTML",async()=>{
+  const {linkMetadata}=require("./links.js");
+  const calls=[];
+  const request=async (href,options)=>{
+    assert.equal(options.credentials,"omit");
+    assert.equal(options.redirect,"error");
+    const url=new URL(href);
+    calls.push(url.hostname);
+    assert.equal(url.pathname,"/oembed");
+    return Response.json(url.hostname==="soundcloud.com" ?
+      {title:"Мой трек by Автор",author_name:"Автор",html:"<iframe>"} :
+      {title:"Track (Official Music Video)",author_name:"Band - Topic"});
+  };
+  assert.deepEqual(await linkMetadata("https://youtu.be/KatanaTest1",request),{artist:"Band",title:"Track"});
+  assert.deepEqual(await linkMetadata("https://soundcloud.com/one/two",request),{artist:"Автор",title:"Мой трек"});
+  for(const url of ["https://soundcloud.com/a/b?secret_token=s-x","https://soundcloud.com/a/b/s-z",
+    "https://youtube.com.invalid/watch?v=KatanaTest1","file:///song.mp3","https://test.invalid/song.mp3"])
+    assert.equal(await linkMetadata(url,request),null);
+  assert.deepEqual(calls,["www.youtube.com","soundcloud.com"]);
+  assert.equal(await linkMetadata("https://youtu.be/KatanaTest1",async()=>new Response("x".repeat(66000))),null);
+});
+
+test("late seek replies and duplicate progress reports cannot rewind the cursor",()=>{
+  const t=new StreamTrack("SoundCloud",()=>{});
+  t.duration=60;
+  t.report({position:32,paused:false});
+  t.currentTime=5;
+  t.report({position:32.05,paused:false});
+  assert.equal(t.position,5);
+  t.report({position:5.07,paused:false});
+  t.updated-=125;
+  const before=t.currentTime;
+  t.report({position:5.07,paused:false});
+  assert.ok(t.currentTime>=before);
+  t.report({position:5.07,paused:false,waiting:true});
+  assert.equal(t.currentTime,5.07);
+  t.report({position:5.32,paused:false});
+  assert.ok(t.currentTime>=5.32);
+});
+
+test("scheme-free public shares accept only validated tracks",()=>{
+  assert.equal(trackLink("open.spotify.com/track/1AbCdEfGhIjKlMnOpQrStU").service,"Spotify");
+  assert.equal(trackLink("www.youtube-nocookie.com/embed/KatanaTest1").id,"KatanaTest1");
+  assert.equal(trackLink("spotify.link.invalid/test"),null);
+});
+
+test("a delayed player notification does not shift captured vocal samples",()=>{
+  const t=new Timeline(3);
+  t.report(.2,1.2);
+  t.report(.4,1.4);
+  t.report(.6,1.74);
+  t.append({at:Math.round(1.7*16000),data:Float32Array.of(1)});
+  assert.equal(t.samples[11200],1);
+  t.report(.8,2.8);
+  t.append({at:Math.round(2.84*16000),data:Float32Array.of(.25)});
+  assert.equal(t.samples[13440],.25);
+});

@@ -2,7 +2,7 @@
 
 const {WebContentsView,ipcMain,session}=require("electron");
 const path=require("node:path");
-const {trackLink,resolveSoundCloud}=require("../links.js");
+const {trackLink,resolveSoundCloud,linkMetadata}=require("../links.js");
 const {readSong}=require("./genius.cjs");
 
 // Keep remote pages away from the game's preload, files, storage and permissions.
@@ -10,6 +10,8 @@ function installStream(win) {
   const page=win.webContents;
   const trusted=e=>e.sender===page && e.senderFrame===page.mainFrame;
   ipcMain.handle("stream:resolve",(event,href)=>trusted(event) ? resolveSoundCloud(href).catch(()=>null) : null);
+  ipcMain.handle("stream:metadata",(event,href)=>trusted(event) ?
+    linkMetadata(href,(url,options)=>page.session.fetch(url,options)).catch(()=>null) : null);
   let active,sequence=0;
   // Electron checks tab audio permission on the source session. Authorize
   // only our local renderer, once, for an audio-only request on this player.

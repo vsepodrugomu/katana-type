@@ -163,7 +163,7 @@ class Round extends TypingRound {
 
   commit(space) {
     const result = super.commit(space);
-    if (this.words.length - this.index < 80) {
+    if (!this.match && this.words.length - this.index < 80) {
       if (this.numbers) this.addPhrases();
       else this.words=this.words.concat(generateWords(this.lang,false,this.length,this.pack));
     }

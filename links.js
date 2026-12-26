@@ -7,6 +7,8 @@ function trackLink(input) {
   if (/^(?:(?:m|www|on)\.)?(?:soundcloud\.com|vk\.(?:ru|com)|music\.yandex\.[a-z]+)\//i.test(input))
     input="https://"+input;
   if (/^(?:(?:www|m|music)\.)?(?:youtube\.com|youtu\.be)\//i.test(input)) input="https://"+input;
+  if (/^(?:open\.spotify\.com|spotify\.link|w\.soundcloud\.com|www\.youtube-nocookie\.com)\//i.test(input))
+    input="https://"+input;
   let url;
   try { url = new URL(input.trim()); } catch { return null; }
   if (url.protocol!=="https:" || url.port || url.username || url.password) return null;
@@ -113,8 +115,10 @@ class StreamTrack {
   }
   set currentTime(seconds) {
     this.ended=false;
+    const from=this.position;
     this.position=Math.max(0,Math.min(this.duration,seconds));
     this.updated=performance.now();
+    this.pendingSeek={target:this.position,from,at:this.updated};
     this.send("seek",this.position);
   }
   adjust(seconds) { this.offset+=seconds; }
@@ -129,6 +133,16 @@ class StreamTrack {
       return;
     }
     if (this.error) return;
+    const now=performance.now();
+    if (this.pendingSeek && Number.isFinite(state.position)) {
+      const age=now-this.pendingSeek.at;
+      const diff=Math.abs(state.position-this.pendingSeek.target);
+      // A widget can still report the old playhead after seeking or replaying.
+      if (age<850 && diff>.45+age/1000 && this.service!=="MP3" &&
+          Math.abs(state.position-this.pendingSeek.from)<1+age/1000) return;
+      this.pendingSeek=null;
+    }
+    const running=!this.paused && !this.waiting;
     if (state.paused && !this.paused && !Number.isFinite(state.position))
       this.position=this.currentTime-this.offset;
     if (typeof state.paused==="boolean") this.paused=state.paused;
@@ -137,10 +151,16 @@ class StreamTrack {
       clearTimeout(this.timeout);
     }
     if (Number.isFinite(state.position)) {
-      this.position=Math.max(0,Math.min(this.duration ?? Infinity,state.position));
-      this.updated=performance.now();
+      const position=Math.max(0,Math.min(this.duration ?? Infinity,state.position));
       this.waiting=!!state.waiting && !this.paused;
-      this.onPosition?.(this.position);
+      // Duplicate widget polls must not rewind the interpolated playhead.
+      const duplicate=running && !this.paused && !this.waiting && !state.ended &&
+        position<=this.position && this.position-position<.045;
+      if (!duplicate) {
+        this.position=position;
+        this.updated=now;
+        if (!this.waiting) this.onPosition?.(position);
+      }
     }
     if (typeof state.ended==="boolean") this.ended=state.ended;
     if (!this.paused && !this.waiting) {
@@ -174,13 +194,46 @@ class StreamTrack {
   }
 }
 
+// Read names only, never provider HTML, scripts or playback URLs.
+async function linkMetadata(raw,request=fetch) {
+  const link=trackLink(raw);
+  if (!link || !["YouTube","SoundCloud"].includes(link.service)) return null;
+  const url=new URL(link.href);
+  if (url.searchParams.has("secret_token") || /\/s-[\w-]+\/?$/.test(url.pathname)) return null;
+  const host=link.service==="YouTube" ? "www.youtube.com" : "soundcloud.com";
+  const endpoint="https://"+host+"/oembed?"+new URLSearchParams({format:"json",url:link.href});
+  const response=await request(endpoint,{credentials:"omit",redirect:"error",referrerPolicy:"no-referrer",
+    signal:AbortSignal.timeout(4000)});
+  if (!response.ok || !response.body) return null;
+  const reader=response.body.getReader(), decoder=new TextDecoder();
+  let json="";
+  try {
+    for (;;) {
+      const {value,done}=await reader.read();
+      if (done) break;
+      json+=decoder.decode(value,{stream:true});
+      if (json.length>64000) return null;
+    }
+  } finally { await reader.cancel(); }
+  const data=JSON.parse(json+decoder.decode());
+  if (typeof data?.title!=="string" || !data.title.trim()) return null;
+  const author=typeof data.author_name==="string" ? data.author_name.trim().slice(0,160) : "";
+  let title=data.title.trim().slice(0,240);
+  if (link.service==="SoundCloud" && author && title.endsWith(" by "+author))
+    title=title.slice(0,-author.length-4);
+  return trackNames(title,author);
+}
+
 function trackNames(title,artist="") {
+  title=typeof title==="string" ? title.trim() : "";
+  artist=typeof artist==="string" ? artist.replace(/\s*[-–—]\s*Topic$/i,"").trim() : "";
   const vkTitle=title.match(/^(.+?): (.+?): (?:слушать онлайн|listen online)/i);
   if (vkTitle) return {artist:vkTitle[1],title:vkTitle[2]};
-  const clean=title.replace(/\s+[-–—|]\s+(Яндекс Музыка|VK Музыка|SoundCloud)$/i,"").trim();
+  const clean=title.replace(/\s+[-–—|]\s+(Яндекс Музыка|VK Музыка|SoundCloud|YouTube)$/i,"")
+    .replace(/\s*[\[(](?:official (?:music )?(?:video|audio)|lyrics?(?: video)?|официальный клип|текст песни)[\])]\s*$/i,"").trim();
   const match=clean.match(/^(.+?)\s+[-–—]\s+(.+)$/);
   return match ? {artist:match[1].trim(),title:match[2].trim()} :
     {artist:artist.trim(),title:clean};
 }
 
-if (typeof module!=="undefined") module.exports={trackLink,StreamTrack,trackNames,sharedLink,resolveSoundCloud};
+if (typeof module!=="undefined") module.exports={trackLink,StreamTrack,trackNames,sharedLink,resolveSoundCloud,linkMetadata};

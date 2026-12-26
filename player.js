@@ -73,7 +73,7 @@ const TrackView=(()=>{
     input.setAttribute("aria-valuetext",clockText(seconds)+" из "+clockText(duration));
   }
   function updatePreview() {
-    if (linkMode || !draft?.ready) return;
+    if (!draft?.file || !draft.ready) return;
     draw($("previewWave"),draft.peaks);
     const time=monitor.currentTime;
     $("seekTrack").value=time;

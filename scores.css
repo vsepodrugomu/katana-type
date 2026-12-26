@@ -1,4 +1,14 @@
 #profile.cloudAttention::after { content:""; width:7px; height:7px; border-radius:50%; background:#ff818a }
+#accountNickForm { display:flex; align-items:center; gap:12px; flex-wrap:wrap }
+#accountNickForm label { font-size:17px; font-weight:600; padding:0 10px 0 0 }
+#accountNickForm #accountNick { flex:1 1 175px; border-radius:7px; background:#17171d }
+#scores #accountNickForm button { height:40px; border-radius:7px; background:#ff8b93; color:#200d11; font-weight:600; padding:0 16px }
+#scores #accountNickForm button:enabled:hover { background:#ffafb4 }
+#accountNickForm :disabled { opacity:.55; cursor:default }
+#scores #accountNickHint { margin:8px 0 0; font-size:14px }
+#scores #accountNickNote { color:#a0e9bc }
+#scores #accountNickNote[data-error=true] { color:#ff9ba2 }
+#accountNickNote + .cloudCard { border-top:1px solid #34343d; margin-top:18px; padding-top:20px }
 #cloudPanel { font:16px/1.48 "Segoe UI",sans-serif }
 .cloudCard { padding:10px 0 20px; border-bottom:1px solid #34343d }
 .cloudHeading { display:flex; align-items:center; gap:15px; margin-bottom:16px }

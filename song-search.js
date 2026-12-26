@@ -221,7 +221,20 @@ const SongSearch = (() => {
       // If the reference has a break immediately after the anchor, put
       // unmatched words next to the following phrase, after that break.
       const afterBreak=gap && heard.starts[current.j+1]-current.end>1800;
+      // A missed word between two strong matches can still have a precise
+      // vocal boundary. Reuse its timing only for short one-to-one gaps.
+      const mapped=count>1 && count<=4 && next.j-current.j===count &&
+        a[current.i].length>=3 && a[next.i].length>=3 &&
+        heard.starts.slice(current.j+1,next.j).every((v,k)=>
+          v>=heard.ends[current.j+k] && heard.ends[current.j+k+1]>v &&
+          heard.ends[current.j+k+1]<=heard.starts[current.j+k+2]);
       for (let i=current.i;i<next.i;i++) {
+        if (mapped) {
+          const index=current.j+i-current.i;
+          starts[i]=heard.starts[index];
+          ends[i]=heard.ends[index];
+          continue;
+        }
         starts[i]=afterBreak && i!==current.i ? next.start-(next.i-i)*step :
           current.start+(i-current.i)*step;
         ends[i]=i===current.i && current.end && (count===1 || afterBreak) ?
@@ -238,7 +251,17 @@ const SongSearch = (() => {
     const alphabet=lang==="ru" ? /[а-я]/ : lang==="en" ? /[a-z]/ : /\p{L}/u;
     const fraction=tokens.filter(w=>alphabet.test(w)).length/tokens.length;
     const diverse=new Set(tokens).size/Math.min(12,tokens.length);
-    return fraction*Math.min(1,diverse)*Math.min(1,tokens.length/4);
+    // Whisper can loop on the accompaniment after a good opening. Penalize
+    // uninterrupted runs, while allowing normal repeated lines in a chorus.
+    let repeated=0;
+    for (let i=0;i<tokens.length;i++) {
+      for (let period=1;period<=6 && i>=period*3;period++) {
+        if (tokens[i]===tokens[i-period] && tokens[i]===tokens[i-period*2] &&
+            tokens[i]===tokens[i-period*3]) { repeated++; break; }
+      }
+    }
+    const variety=Math.max(.08,1-1.6*repeated/tokens.length);
+    return fraction*Math.min(1,diverse)*Math.min(1,tokens.length/4)*variety;
   }
   return {find,library,ranked,align,clean,fileInfo,languageHint,voiceQuality};
 })();
