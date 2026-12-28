@@ -69,7 +69,23 @@ body:has(#playerDock .youtube) { padding-block:70px 12px }
 #transport { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:1.4em; margin-top:1em; color:var(--muted); font-size:16px }
 #transport button:hover, #jump { color:var(--red) }
 .inSong #arena .active { color:inherit }
-.watchSong :is(.stats,.caret,#lyricCue,#summary,#recordCup,#improvement,.resultLinks) { display:none!important }
+.demoSong :is(.stats,#lyricCue,#summary,#recordCup,#improvement,.resultLinks),.watchSong .caret { display:none!important }
+.autoKeys { display:inline-flex; align-items:center; justify-content:center; gap:7px; flex:none; white-space:nowrap; border-radius:6px; font-size:15px; font-weight:600 }
+.autoKeys svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.75; stroke-linecap:round; stroke-linejoin:round }
+#autoTypeSong { border:1px solid #494950; color:var(--paper); background:#202125; padding:10px 14px }
+#liveAutoType { color:var(--muted); font-size:14px; padding:6px 10px; border:1px solid color-mix(in srgb,currentColor 40%,transparent) }
+#liveAutoType:hover,#autoTypeSong:enabled:hover { color:var(--red); border-color:var(--red) }
+#liveAutoType[aria-pressed=true] { color:var(--on-accent); background:var(--red); border-color:var(--red) }
+@media(max-width:850px) {
+  #autoTypeSong { padding:8px; font-size:14px }
+  #liveAutoType span { display:none }
+  #liveAutoType { padding:5px }
+}
+@media(max-width:620px) {
+  #songSetup .songActions { flex-wrap:wrap; gap:6px }
+  #songSetup .songActions>div { flex-basis:100% }
+  #autoTypeSong svg { display:none }
+}
 .watchSong .active.waiting { opacity:1 }
 #songSetup #songModeLabel { margin-top:12px; justify-content:space-between }
 #songMode { max-width:80% }

@@ -131,10 +131,33 @@ const Lyrics = (() => {
       this.from=0;
       this.spent=0;
       this.firstWord=0;
+      this.assisted=!!song.autoType || song.mode==="watch";
     }
 
     elapsed() {
       return this.song.audio.ended ? this.duration : Math.min(this.duration, this.song.audio.currentTime * 1000);
+    }
+
+    get autoTyping() { return !this.match && this.song.autoType===true; }
+
+    setAutoTyping(on) {
+      if (this.match) return;
+      this.song.autoType=on;
+      // Switching back to manual is practice until the next fresh start.
+      this.assisted ||= on;
+      this.previous=null;
+      this.entry="";
+      this.index=Math.min(this.cue(),this.words.length-1);
+    }
+
+    // Sample the playhead instead of scheduling timers for individual keys.
+    // The last letter stays visible for one beat of the word before the cut.
+    autoPrefix(index,now) {
+      const start=this.song.starts[index],end=this.song.ends[index];
+      if (!(now>=start && now<end)) return "";
+      const word=this.words[index];
+      const length=1+Math.floor((now-start)*word.length/(end-start));
+      return word.slice(0,length);
     }
 
     // The correction belongs to the lyrics. It must not move the playback clock or end a round early.
@@ -178,7 +201,7 @@ const Lyrics = (() => {
     }
 
     catchUp(target=this.cue()) {
-      if (target<=this.index || target>=this.words.length) return false;
+      if (this.autoTyping || target<=this.index || target>=this.words.length) return false;
       if (this.exact) this.commit(false);
       if (this.index<target) this.streak=0;
       this.previous=null;
@@ -188,7 +211,7 @@ const Lyrics = (() => {
     }
 
     type(char, now, auto) {
-      if (!this.target || this.elapsed() < this.opens) return;
+      if (this.autoTyping || !this.target || this.elapsed() < this.opens) return;
       return super.type(this.song.lower ? char.toLowerCase() : char, now, auto);
     }
 

@@ -38,6 +38,15 @@ function syncControls() {
   }
 }
 
+function syncAutoTyping() {
+  const button=$("liveAutoType");
+  button.hidden=!round.song || !!round.match;
+  button.setAttribute("aria-pressed",String(!!round.autoTyping));
+  button.title=round.autoTyping ? "Выключить автопечать" : "Включить автопечать. Результат не сохранится.";
+  document.body.classList.toggle("demoSong",!!round.assisted && !round.match);
+  document.body.classList.toggle("watchSong",!round.autoTyping && round.song?.mode==="watch" && !round.match);
+}
+
 let rowFrame=0;
 function reset(intro = false, song = null, race = null, match = null) {
   cancelAnimationFrame(timer);
@@ -66,7 +75,7 @@ function reset(intro = false, song = null, race = null, match = null) {
   $("numbers").hidden=!!race || !!match;
   $("restart").querySelector("kbd").nextSibling.textContent=race ? " к тренировке" : " заново";
   document.body.classList.toggle("inSong", !!song);
-  document.body.classList.toggle("watchSong",song?.mode==="watch" && !match);
+  syncAutoTyping();
   $("transport").hidden = $("nowPlaying").hidden = !song;
   $("roundRank").hidden = !!song;
   round.player = race?.player || preferences.player;
@@ -242,7 +251,7 @@ function finish(wpm, accuracy) {
   finished = true;
   cancelAnimationFrame(timer);
   document.querySelectorAll(".strike").forEach(fx => fx.remove());
-  if (round.exact) round.commit(false);
+  if (!round.autoTyping && round.exact) round.commit(false);
   play("finish");
   input.blur();
   $("arena").hidden = true;
@@ -253,9 +262,10 @@ function finish(wpm, accuracy) {
   $("numbers").disabled = $("language").disabled = !!round.match;
   $("cutHint").hidden = true;
   if (round.song) stopTrack(round.song.audio);
-  if (round.song?.mode==="watch" && !round.match) {
+  if (round.assisted && !round.match) {
     setValue("roundTitle","Трек завершён");
-    setValue("again","Слушать снова");
+    setValue("again",round.autoTyping ? "Повторить автопечать" :
+      round.song.mode==="watch" ? "Слушать снова" : "Ещё раз");
     $("summary").replaceChildren();
     setValue("notice","");
     return;
@@ -324,7 +334,7 @@ const petTyping=(()=>{
 })();
 
 function enter(char) {
-  if (finished || pausedAt !== null || round.song?.mode==="watch") return;
+  if (finished || pausedAt !== null || round.autoTyping || round.song?.mode==="watch") return;
   if (char==="\u00a0" || char==="\u3000") char=" ";
   const now = performance.now();
   if (round.song) {

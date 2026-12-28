@@ -437,6 +437,14 @@ async function start() {
       $("liveSeek").dispatchEvent(new Event("input"));
       $("liveSeek").dispatchEvent(new Event("change"));
       if (round.index!==1 || round.cuts || round.entry) throw Error("Practice seek");
+      $("liveAutoType").click();
+      if (!round.autoTyping || !round.entry || !current.querySelector(".glyph.typed") ||
+          $("liveAutoType").getAttribute("aria-pressed")!=="true") throw Error("Auto typing");
+      const autoEntry=round.entry;
+      key("ф");
+      if (round.entry!==autoEntry || round.cuts || round.hits) throw Error("Automatic input isolation");
+      $("liveAutoType").click();
+      if (round.autoTyping || !round.assisted || round.entry) throw Error("Return to practice");
       $("leave").click();
       if (round.song || !draft.audio.paused) return false;
       $("music").click();

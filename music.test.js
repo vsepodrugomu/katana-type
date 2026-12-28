@@ -508,3 +508,52 @@ test("separating the analysis copy preserves stereo, timing, cancellation and ra
     assert.equal(fallback.leadMs,voice.leadMs);
   }
 });
+
+test("auto typing follows word boundaries, gaps, lyric offset and seeks without scoring",()=>{
+  const audio={duration:8,currentTime:0,playbackRate:1};
+  const data={...parse("[00:01]ветер\n[00:02]\n[00:04]wave\n[00:05]",8000,{}),audio,autoType:true};
+  const r=new SongRound(data);
+  const sample=()=>{
+    const now=r.elapsed();
+    return r.autoPrefix(r.cue(now),now+r.offset);
+  };
+  assert.equal(sample(),"");
+  audio.currentTime=1;
+  assert.equal(sample(),"в");
+  audio.currentTime=1.45;
+  assert.equal(sample(),"вет");
+  r.type("а",0,false);
+  assert.equal(r.entry,"");
+  assert.equal(r.hits,0);
+  assert.equal(r.catchUp(),false);
+  r.setRate(.5);
+  assert.equal(sample(),"вет");
+  r.seek(4.35);
+  assert.equal(sample(),"wa");
+  data.offset=200;
+  assert.equal(sample(),"wav");
+  r.seek(2.5);
+  assert.equal(sample(),"");
+  r.seek(.8);
+  assert.equal(sample(),"в");
+  r.seek(6);
+  assert.equal(sample(),"");
+  assert.equal(r.credit+r.cuts,0);
+});
+
+test("disabling auto typing keeps this pass unscored and a new manual pass starts clean",()=>{
+  const song={...parse("[00:00]first\n[00:02]second",5000,{}),audio:{duration:5,currentTime:2.4,playbackRate:1}};
+  const r=new SongRound(song);
+  r.setAutoTyping(true);
+  assert.equal(r.index,1);
+  assert.ok(r.assisted && r.autoTyping);
+  r.entry="se";
+  r.setAutoTyping(false);
+  assert.equal(r.entry,"");
+  assert.ok(r.assisted && !r.autoTyping);
+  assert.ok(!new SongRound(song).assisted);
+  const live=new SongRound(song);
+  live.match={mode:"track"};
+  live.setAutoTyping(true);
+  assert.ok(!live.autoTyping && !live.assisted);
+});

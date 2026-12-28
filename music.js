@@ -89,7 +89,7 @@ function preview(message) {
   const ready = draft?.ready && !!draft.href === linkMode &&
     (!linkMode || draft.href===openedLink?.href);
   $("searchLyrics").disabled = !ready || !$("title").value.trim();
-  $("songRoom").disabled = $("startSong").disabled = true;
+  $("autoTypeSong").disabled = $("songRoom").disabled = $("startSong").disabled = true;
   setValue("startSong",$("songMode").value==="watch"?"Слушать":"Играть");
   setValue("syncType", "");
   if (!ready) return;
@@ -116,7 +116,7 @@ function preview(message) {
     if (audio.error || request) return;
     if (recognizing) setValue("startSong","Играть без сверки");
     $("songRoom").disabled = !draft.file || !!audio.external;
-    $("startSong").disabled = false;
+    $("autoTypeSong").disabled = $("startSong").disabled = false;
   } catch {
     setValue("syncType","Сократите текст");
   }
@@ -893,9 +893,10 @@ $("songMode").onchange=()=>{
   save();
   preview();
 };
-$("startSong").onclick = () => {
+$("startSong").onclick = $("autoTypeSong").onclick = e => {
   cancelSearch();
-  nextSong = {...draft.data,audio:draft.audio,mode:$("songMode").value,lower:$("lower").checked,
+  const autoType=e.currentTarget===$("autoTypeSong");
+  nextSong = {...draft.data,audio:draft.audio,autoType,mode:autoType ? "manual" : $("songMode").value,lower:$("lower").checked,
     title:[$("artist").value.trim(),$("title").value.trim()].filter(Boolean).join(" — ") || "MP3",
     peaks:draft.peaks,offset:draft.offset || 0,
     rate:draft.audio.external ? 1 : Number($("rate").value)};
@@ -970,7 +971,7 @@ function stopTrack(audio, next) {
   Visuals.stop();
   if (next !== undefined && audio !== next?.audio && audio !== draft?.audio &&
       audio !== sourceDrafts.get(!linkMode)?.draft?.audio) releaseAudio(audio);
-  $("togglePause").hidden = $("pause").hidden = $("jump").hidden = true;
+  $("liveAutoType").hidden = $("togglePause").hidden = $("pause").hidden = $("jump").hidden = true;
   $("timelineRow").hidden=$("correction").hidden=$("liveRate").hidden=true;
 }
 function toggleTrack() {
@@ -988,6 +989,14 @@ function resumeAfterDialog() {
   if (resumeTrack && !finished) playTrack(round.song.audio);
   resumeTrack = false;
 }
+
+$("liveAutoType").onclick=()=>{
+  if (!round.song || round.match || finished) return;
+  round.setAutoTyping(!round.autoTyping);
+  syncAutoTyping();
+  rebuildSong();
+  refresh();
+};
 
 function followSong() {
   if (!round.song || finished || !round.catchUp()) return;
@@ -1011,7 +1020,7 @@ function clearSongCursor() {
 }
 function moveSongCursor(cue,now,behind) {
   const {starts,ends}=round.song;
-  const guide=round.song.mode==="watch";
+  const guide=!round.autoTyping && round.song.mode==="watch";
   if ((!guide && (!preferences.songCursor || !behind)) || cue>=starts.length || now<starts[cue]) return clearSongCursor();
   const offset=cue-Number(words.firstElementChild?.dataset.index);
   const target=words.children[offset];
@@ -1055,6 +1064,28 @@ $("loopB").onclick=()=>{
   focusTyping();
 };
 $("loopClear").onclick=()=>{clearPractice();focusTyping();};
+// A normal word boundary uses the same cut, pet and key effects as typing.
+// Seeking over several words must not play a burst of missed keys.
+function typeAlong(cue,now,audio) {
+  const sound=!audio.paused && !audio.waiting && !audio.seeking && !scrubbing;
+  if (cue!==round.index) {
+    const cut=current && cue===round.index+1 && !!round.entry && sound;
+    round.index=cue;
+    round.entry="";
+    if (cut) advanceWord("cut");
+    else rebuildSong();
+  }
+  const prefix=round.autoPrefix(cue,now);
+  if (!current || prefix===round.entry) return;
+  const previous=round.entry.length;
+  round.entry=prefix;
+  paintEntry();
+  if (sound && prefix.length>previous) {
+    petTyping.tap(prefix.at(-1));
+    Visuals.key(entryView.glyphs[prefix.length-1]);
+  }
+}
+
 function updateTrack() {
   const {audio,starts} = round.song;
   if (round.loop?.b && round.elapsed()>=round.loop.b) {
@@ -1067,8 +1098,9 @@ function updateTrack() {
   const now=position+round.offset;
   const cue=round.cue(position);
   const upcoming=now<starts[cue];
-  const watch=round.song.mode==="watch";
-  if (!upcoming && cue<round.words.length && (watch || round.song.mode==="follow")) {
+  const watch=!round.autoTyping && round.song.mode==="watch";
+  if (round.autoTyping) typeAlong(cue,now,audio);
+  else if (!upcoming && cue<round.words.length && (watch || round.song.mode==="follow")) {
     const old=round.index;
     const completed=round.exact;
     if (watch && cue<old) {
@@ -1098,7 +1130,7 @@ function updateTrack() {
   }
   const behind=cue>round.index && cue<round.words.length;
   moveSongCursor(cue,now,behind);
-  const allowFollow=behind && !watch && round.song.mode!=="follow";
+  const allowFollow=behind && !round.autoTyping && !watch && round.song.mode!=="follow";
   if ($("followSong").hidden===allowFollow) $("followSong").hidden=!allowFollow;
   const paused = audio.paused;
   const wait = starts[round.index] - now;
@@ -1127,7 +1159,7 @@ function updateTrack() {
   const toggleLabel = $("togglePause").querySelector("span");
   if (toggleLabel.textContent !== label) toggleLabel.textContent = label;
   let message = "";
-  if (scrubbing) message="Отпустите, чтобы начать с этого места. Счёт начнётся заново.";
+  if (scrubbing) message=round.assisted ? "Отпустите, чтобы продолжить с этого места." : "Отпустите, чтобы начать с этого места. Счёт начнётся заново.";
   else if (audio.error) message = audio.external ? "Плеер недоступен. Откройте «Музыка» и проверьте ссылку." : "Ошибка воспроизведения. Выберите другой MP3.";
   else if (audio.blocked && audio.service==="YouTube") message = "Нажмите ▶ в плеере YouTube, чтобы продолжить.";
   else if (audio.blocked) message = "Не удалось запустить трек. Проверьте плеер в меню «Музыка».";
@@ -1135,7 +1167,9 @@ function updateTrack() {
   else if (paused) message = "Пауза · Enter для продолжения";
   else if (!round.target) message = "Все слова пройдены";
   else if (wait > 650) message = "До слова " + Math.ceil(wait / 1000) + " с";
+  else if (round.autoTyping) message="Автопечать · без зачёта";
   else if (watch) message="Авто · только курсор";
+  else if (round.assisted) message="Тренировка без зачёта · начните трек заново для записи результата";
   else if (preferences.hints && (round.match || !preferences.auto) && !round.index) message = "Пробел — "+Arsenal.selected().hint;
   setValue("notice",message);
   if (!current) return;
